@@ -18,7 +18,7 @@ using namespace arch;
 using namespace gx;
 using namespace arch::vmem;
 
-DEFINE_PERCPU Percpu<glox::array<Gdt, 3>> code_data = {
+DEFINE_PERCPU PerCpu<glox::array<Gdt, 3>> code_data = {
     .val = { .data {
         { },
         {
@@ -40,8 +40,8 @@ DEFINE_PERCPU Percpu<glox::array<Gdt, 3>> code_data = {
     } },
 };
 
-DEFINE_PERCPU Percpu<glox::array<Idt, 256>> idt_list { };
-DEFINE_PERCPU Percpu<u64> cpuFeatures;
+DEFINE_PERCPU PerCpu<glox::array<Idt, 256>> idt_list { };
+DEFINE_PERCPU PerCpu<u64> cpuFeatures;
 
 extern "C" void int_handle(
     arch::InterruptRegs* regs,

@@ -225,7 +225,7 @@ struct ThreadRoutines
     {
         return *tcache.ptr();
     }
-    DEFINE_PERCPU constinit static inline arch::Percpu<
+    DEFINE_PERCPU constinit static inline arch::PerCpu<
         glox::kthread_cache<NUM_BUCKETS>
     >
         tcache { };

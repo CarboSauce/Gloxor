@@ -62,7 +62,7 @@ public:
     }
 };
 
-DEFINE_PERCPU inline arch::Percpu<Scheduler> localSched;
+DEFINE_PERCPU inline arch::PerCpu<Scheduler> localSched;
 
 void init_sched()
 {

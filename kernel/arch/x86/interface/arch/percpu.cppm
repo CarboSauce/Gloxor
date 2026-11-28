@@ -36,7 +36,7 @@ void initialize_percpu(void* buf, size_t s)
 }
 
 template <typename T>
-struct Percpu
+struct PerCpu
 {
     T val;
 

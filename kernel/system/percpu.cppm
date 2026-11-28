@@ -10,7 +10,7 @@ struct Cpu
 };
 
 [[gnu::section(".percpu.head"), gnu::used]]
-constinit arch::Percpu<Cpu> currentCpu {
+constinit arch::PerCpu<Cpu> currentCpu {
     .val = { .self = nullptr, .cpuId = 0 },
 };
 } // namespace gx
