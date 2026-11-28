@@ -62,11 +62,11 @@ public:
     }
 };
 
-inline Scheduler globalSched;
+DEFINE_PERCPU inline arch::Percpu<Scheduler> localSched;
 
 void init_sched()
 {
-    globalSched.create_thread(
+    localSched->create_thread(
         "boot",
         StackBox {
             (void*)gx::machineInfo.mainStack,

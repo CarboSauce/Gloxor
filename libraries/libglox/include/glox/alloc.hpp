@@ -95,7 +95,7 @@ constexpr auto rebind_alloc(SrcAlloc const& a) noexcept
 }
 GLOX_EXPORT
 template <typename U, typename SrcAlloc>
-static constexpr auto rebind_alloc(SrcAlloc&& a) noexcept
+constexpr auto rebind_alloc(SrcAlloc&& a) noexcept
     requires(!std::is_lvalue_reference_v<SrcAlloc>)
 {
     using ReboundAlloc = typename SrcAlloc::template rebind<U>::other;

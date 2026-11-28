@@ -128,13 +128,13 @@ extern "C" void gloxor_main()
 #endif
 
     gx::init_sched();
-    globalSched.create_thread(
+    localSched->create_thread(
         "idle",
         []([[maybe_unused]] void*) {
             for (;;) {
                 arch::halt();
                 gx::println("[idle] yield");
-                globalSched.yield();
+                localSched->yield();
             }
         },
         nullptr
@@ -144,7 +144,7 @@ extern "C" void gloxor_main()
     start_irq();
     for (;;) {
         gx::println("[boot_thread] yield");
-        globalSched.yield();
+        localSched->yield();
     }
 }
 
