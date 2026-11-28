@@ -12,6 +12,8 @@ set(test_sources
     list.cpp
     rbtree.cpp
     box.cpp
+    shared_ptr.cpp
+    intrusive_shared_ptr.cpp
     variant.cpp
     format.cpp
     string.cpp

@@ -32,6 +32,8 @@ import std.compat;
 #include "glox/assert.hpp"
 #include "glox/bitfields.hpp"
 #include "glox/box.hpp"
+#include "glox/shared_ptr.hpp"
+#include "glox/intrusive_shared_ptr.hpp"
 #include "glox/intrusive.hpp"
 #include "glox/intrusive_fwd_list.hpp"
 #include "glox/intrusive_list.hpp"

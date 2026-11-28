@@ -82,6 +82,30 @@ struct rebind_allocator
     using other = Alloc<T>;
 };
 
+GLOX_EXPORT
+template <typename U, typename SrcAlloc>
+constexpr auto rebind_alloc(SrcAlloc const& a) noexcept
+{
+    using ReboundAlloc = typename SrcAlloc::template rebind<U>::other;
+    if constexpr (std::constructible_from<ReboundAlloc, SrcAlloc const&>) {
+        return ReboundAlloc(a);
+    } else {
+        return ReboundAlloc { };
+    }
+}
+GLOX_EXPORT
+template <typename U, typename SrcAlloc>
+static constexpr auto rebind_alloc(SrcAlloc&& a) noexcept
+    requires(!std::is_lvalue_reference_v<SrcAlloc>)
+{
+    using ReboundAlloc = typename SrcAlloc::template rebind<U>::other;
+    if constexpr (std::constructible_from<ReboundAlloc, SrcAlloc&&>) {
+        return ReboundAlloc(RVALUE(a));
+    } else {
+        return ReboundAlloc { };
+    }
+}
+
 GLOX_EXPORT template <typename T>
 struct default_allocator
 {

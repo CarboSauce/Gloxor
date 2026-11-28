@@ -401,29 +401,6 @@ class [[clang::trivial_abi]] polybox
         "polybox does not support array types T[]"
     );
 
-    template <typename U, typename SrcAlloc = Allocator>
-    static constexpr auto rebind_alloc(SrcAlloc const& a) noexcept
-    {
-        using ReboundAlloc = typename SrcAlloc::template rebind<U>::other;
-        if constexpr (std::constructible_from<ReboundAlloc, SrcAlloc const&>) {
-            return ReboundAlloc(a);
-        } else {
-            return ReboundAlloc { };
-        }
-    }
-
-    template <typename U, typename SrcAlloc = Allocator>
-    static constexpr auto rebind_alloc(SrcAlloc&& a) noexcept
-        requires(!std::is_lvalue_reference_v<SrcAlloc>)
-    {
-        using ReboundAlloc = typename SrcAlloc::template rebind<U>::other;
-        if constexpr (std::constructible_from<ReboundAlloc, SrcAlloc&&>) {
-            return ReboundAlloc(RVALUE(a));
-        } else {
-            return ReboundAlloc { };
-        }
-    }
-
     enum class opcode : bool
     {
         destroy,
