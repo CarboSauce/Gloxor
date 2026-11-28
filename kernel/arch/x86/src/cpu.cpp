@@ -40,7 +40,7 @@ DEFINE_PERCPU PerCpu<glox::array<Gdt, 3>> code_data = {
     } },
 };
 
-DEFINE_PERCPU PerCpu<glox::array<Idt, 256>> idt_list { };
+glox::array<Idt, 256> idt_list { };
 DEFINE_PERCPU PerCpu<u64> cpuFeatures;
 
 extern "C" void int_handle(
@@ -203,11 +203,9 @@ inline void initialize_interrupts()
 {
 
     for (u64 i = 0; i < 256; ++i) {
-        idt_list->data[i].register_handler(
-            intVector[i], 0x8, 0, IDT_INTERRUPTGATE
-        );
+        idt_list[i].register_handler(intVector[i], 0x8, 0, IDT_INTERRUPTGATE);
     }
-    IdtPointer idtPtr = { sizeof(idt_list) - 1, idt_list->data };
+    IdtPointer idtPtr = { sizeof(idt_list) - 1, idt_list.data };
     load_idt(idtPtr);
 }
 
