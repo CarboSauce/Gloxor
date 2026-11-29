@@ -5,6 +5,7 @@ import arch_asm.idt;
 import gloxor.initgraph;
 import arch_asm.pic8042contr;
 import std.compat;
+import gloxor.sched.scheduler;
 
 static u64 volatile tick = 0;
 using namespace gx::pit;
@@ -27,6 +28,7 @@ static void timer_handler()
 {
     tick += 1;
     gx::pic::send_eoi_master();
+    gx::localSched->preempt_tick();
 }
 
 static void init_timer()

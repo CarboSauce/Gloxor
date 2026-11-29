@@ -11,6 +11,7 @@ add_executable( kernel
     memory/pmm.cpp
     memory/alloc.cpp
     memory/virtmem.cpp
+    sched/thread.cpp
 )
 
 if (COMPILE_TESTS)

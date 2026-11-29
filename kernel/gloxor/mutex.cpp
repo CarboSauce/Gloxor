@@ -2,13 +2,13 @@ module gloxor.mutex;
 import arch;
 
 namespace gx {
-void IrqLock::lock()
+void IrqDisabler::lock()
 {
     irqCtx = arch::save_irq();
     arch::stop_irq();
 }
 
-void IrqLock::unlock()
+void IrqDisabler::unlock()
 {
     arch::restore_irq(irqCtx);
 }

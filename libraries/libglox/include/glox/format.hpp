@@ -250,7 +250,7 @@ template <typename... T>
 using format_string = detail::format_string<T...>::type;
 
 template <formattable_to<char> Buffer, typename... Args>
-constexpr auto format_to(
+constexpr auto& format_to(
     Buffer& buffer,
     format_string<Args...> fmt,
     Args&&... args

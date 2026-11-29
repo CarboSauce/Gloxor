@@ -1,6 +1,7 @@
 export module gloxor.system.logging;
 import glox;
 import std.compat;
+import gloxor.mutex;
 
 #include "glox/macros.hpp"
 
@@ -9,6 +10,7 @@ class BufferStream
 {
     int i = 0;
     char buffer[512];
+    gx::IrqSpinLock lock;
 
 public:
     size_t write(char c)

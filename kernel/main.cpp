@@ -121,30 +121,29 @@ extern "C" void gloxor_main()
     init_pfndb();
     gx::init_buddy();
     call_global_ctors();
+    gx::init_sched();
+    localSched->create_thread(
+        "idle",
+        []([[maybe_unused]] void*) {
+            arch::start_irq();
+            for (;;) {
+                gx::println("[idle] yield");
+                arch::halt();
+            }
+        },
+        nullptr
+    );
+
     (void)gx::postCpuInit.run();
 
 #ifdef GLOXTESTING
     gx::ktestContext.run();
 #endif
 
-    gx::init_sched();
-    localSched->create_thread(
-        "idle",
-        []([[maybe_unused]] void*) {
-            for (;;) {
-                arch::halt();
-                gx::println("[idle] yield");
-                localSched->yield();
-            }
-        },
-        nullptr
-    );
-
     gx::print("Initialization Completed.\r\n");
     start_irq();
     for (;;) {
         gx::println("[boot_thread] yield");
-        localSched->yield();
     }
 }
 

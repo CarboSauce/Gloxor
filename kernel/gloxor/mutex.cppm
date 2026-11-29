@@ -1,30 +1,29 @@
 export module gloxor.mutex;
 import glox;
-import arch;
 import arch.irq;
 
 export namespace gx {
-class IrqLock
+class IrqDisabler
 {
     arch::irqT irqCtx;
 
 public:
-    IrqLock() = default;
+    IrqDisabler() = default;
     void lock();
     void unlock();
-    IrqLock(IrqLock const&) = delete;
-    IrqLock& operator=(IrqLock const&) = delete;
+    IrqDisabler(IrqDisabler const&) = delete;
+    IrqDisabler& operator=(IrqDisabler const&) = delete;
 };
 
 class IrqScopeLock
 {
-    gx::IrqLock l;
-    glox::scoped_lock<IrqLock> m { l };
+    gx::IrqDisabler l;
+    glox::scoped_lock<IrqDisabler> m { l };
 };
 
 class IrqSpinLock
 {
-    gx::IrqLock l;
+    gx::IrqDisabler l;
     glox::spinlock s;
 
 public:

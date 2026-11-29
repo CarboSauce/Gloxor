@@ -104,7 +104,7 @@ public:
 
     constexpr static glox::option<box> create(auto&&... args)
     {
-        glox::option<box> val(FORWARD(args)...);
+        glox::option<box> val(glox::in_place, FORWARD(args)...);
         if (val.val().is_null()) {
             return { };
         } else

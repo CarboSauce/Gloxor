@@ -17,12 +17,7 @@ class Thread
     StackBox stack;
 
 public:
-    Thread(glox::string name, thread_func func, void* arg)
-        : name_(std::move(name))
-        , stack(StackBox::create().val())
-    {
-        stack.set_saved_sp(arch::setup_stack(stack.top(), func, arg));
-    }
+    Thread(glox::string name, thread_func func, void* arg);
 
     Thread(glox::string name, StackBox stack)
         : name_(std::move(name))

@@ -7,6 +7,7 @@ void trampoline()
 {
     asm volatile( //
         "movq %r13, %rdi\n"
+        "call gx_sched_post_switch_cleanup\n"
         "call *%r12\n"
         "ud2\n"
     );

@@ -1,6 +1,7 @@
 module gloxor.system.logging;
 import arch_asm;
 import gloxor.system;
+import gloxor.mutex;
 import std;
 import arch_asm.e9;
 
@@ -21,6 +22,7 @@ extern "C++" void exec_assert(char const* message, std::source_location loc)
 namespace gx {
 size_t BufferStream::flush()
 {
+    glox::unique_lock _ { lock };
     gx::term::write_str(buffer, i);
     print_e9(buffer, i);
     auto tmp = i;
