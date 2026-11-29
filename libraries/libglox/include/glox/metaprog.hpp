@@ -51,5 +51,8 @@ template <template <typename...> class Templ, typename... Args>
 struct is_specialization<Templ<Args...>, Templ> : std::true_type
 { };
 
+template <class From, class To>
+concept convertible_to = __is_convertible(From, To);
+
 GLOX_END_EXPORT
 } // namespace glox

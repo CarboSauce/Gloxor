@@ -1,7 +1,8 @@
 module gloxor.system.logging;
 import arch_asm;
-import gloxor.system;
 import gloxor.mutex;
+import gloxor.system.danger;
+import gloxor.system.terminal;
 import std;
 import arch_asm.e9;
 

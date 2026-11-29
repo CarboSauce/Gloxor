@@ -36,6 +36,10 @@ constexpr vpage_flags defFlags = x86::vmem::writable | x86::vmem::present;
  *
  */
 using vmemCtxT = u64[512];
+void* vmm_early_alloc()
+{
+    return gx::page_alloc();
+}
 /**
  * @brief Map virtual address to physical address
  *
@@ -49,16 +53,14 @@ bool map_huge_page(
     vaddr from,
     vaddr to,
     vpage_flags flags = arch::vmem::defFlags,
-    glox::function_ref<void*(void)> pageAllocCb
-    = []() { return gx::page_alloc(); }
+    glox::function_ref<void*(void)> pageAllocCb = vmm_early_alloc
 );
 bool map(
     vmemCtxT,
     vaddr from,
     vaddr to,
     vpage_flags flags = arch::vmem::defFlags,
-    glox::function_ref<void*(void)> pageAllocCb
-    = []() { return gx::page_alloc(); }
+    glox::function_ref<void*(void)> pageAllocCb = vmm_early_alloc
 );
 /**
  * @brief Unmap virtual address from current context

@@ -1,5 +1,5 @@
 module gloxor.mutex;
-import arch;
+import arch.irq;
 
 namespace gx {
 void IrqDisabler::lock()

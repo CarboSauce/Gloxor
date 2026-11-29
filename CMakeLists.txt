@@ -22,12 +22,18 @@ include(CMakeOptions.cmake)
 include(scripts/get-cpm.cmake)
 include(CheckCXXSourceCompiles)
 
-CPMAddPackage(
-    NAME cxxheaders
-    GIT_REPOSITORY "https://github.com/CarboSauce/cxx-headers-freestanding.git"
-    GIT_TAG "92149b57b72ff46a119e9c09ae7808df4b151041"
-    DOWNLOAD_ONLY
-)
+
+if (NOT DEFINED CXXHEADERS_DIR OR CXXHEADERS_DIR STREQUAL "")
+    CPMAddPackage(
+        NAME cxxheaders
+        GIT_REPOSITORY "https://github.com/CarboSauce/cxx-headers-freestanding.git"
+        GIT_TAG "4044351814c538875535f7964cd31ad3bed1c46f"
+        DOWNLOAD_ONLY
+    )
+else()
+    set(cxxheaders_SOURCE_DIR ${CXXHEADERS_DIR})
+    set(cxxheaders_ADDED ON)
+endif()
 
 CPMAddPackage(
     NAME cheaders
@@ -37,8 +43,11 @@ CPMAddPackage(
 )
 
 if (cxxheaders_ADDED)
-    set(CMAKE_CXX_STDLIB_MODULES_JSON "${cxxheaders_SOURCE_DIR}/modules/c++.modules.json")
-    set(CMAKE_CXX_STANDARD_INCLUDE_DIRECTORIES "${cxxheaders_SOURCE_DIR}/include;${cheaders_SOURCE_DIR}/${OS_ARCH}/include;${CMAKE_SOURCE_DIR}/kernel/")
+    if (CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+        set(CXXHEADERS_PREFIX "/libcxx")
+    endif()
+    set(CMAKE_CXX_STDLIB_MODULES_JSON "${cxxheaders_SOURCE_DIR}${CXXHEADERS_PREFIX}/modules/c++.modules.json")
+    set(CMAKE_CXX_STANDARD_INCLUDE_DIRECTORIES "${cxxheaders_SOURCE_DIR}${CXXHEADERS_PREFIX}/include;${CMAKE_SOURCE_DIR}/kernel/;${cheaders_SOURCE_DIR}/${OS_ARCH}/include")
 endif()
 
 if (WITH_PIC)

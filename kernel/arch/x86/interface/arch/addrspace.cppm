@@ -1,5 +1,4 @@
 export module arch.addrspace;
-import gloxor.system;
 import gloxor.types;
 import std;
 

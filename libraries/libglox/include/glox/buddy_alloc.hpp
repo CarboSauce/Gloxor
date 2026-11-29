@@ -2,6 +2,7 @@
 
 #ifndef USE_MODULES
 #include "glox/mutex.hpp"
+#include "metaprog.hpp"
 #include <bit>
 #include <concepts>
 #include <cstddef>
@@ -25,7 +26,7 @@ concept pfn_descriptor = requires(Desc d, Desc const cd, std::size_t order) {
     { Desc::make_buddy_free(order) } -> std::same_as<Desc>;
     { Desc::make_allocated(order) } -> std::same_as<Desc>;
     { cd.is_buddy_free() } -> std::convertible_to<bool>;
-    { cd.buddy_order() } -> std::convertible_to<std::size_t>;
+    { cd.buddy_order() } -> glox::convertible_to<std::uintptr_t>;
 };
 
 template <typename Accessor>
@@ -44,11 +45,11 @@ concept pfndb_accessor = requires(
     { acc.set_desc(pfn, acc.get_desc(pfn)) } -> std::same_as<void>;
     { cacc.is_valid(pfn) } -> std::convertible_to<bool>;
     { cacc.pfn_to_virt(pfn) } -> std::convertible_to<void*>;
-    { Accessor::TAG_BUDDY } -> std::convertible_to<std::uintptr_t>;
-    { Accessor::TAG_META } -> std::convertible_to<std::uintptr_t>;
-    { Accessor::TAG_SLAB } -> std::convertible_to<std::uintptr_t>;
-    { Accessor::TAG_LARGE } -> std::convertible_to<std::uintptr_t>;
-    { Accessor::TAG_LARGE_TAIL } -> std::convertible_to<std::uintptr_t>;
+    { Accessor::TAG_BUDDY } -> glox::convertible_to<std::uintptr_t>;
+    { Accessor::TAG_META } -> glox::convertible_to<std::uintptr_t>;
+    { Accessor::TAG_SLAB } -> glox::convertible_to<std::uintptr_t>;
+    { Accessor::TAG_LARGE } -> glox::convertible_to<std::uintptr_t>;
+    { Accessor::TAG_LARGE_TAIL } -> glox::convertible_to<std::uintptr_t>;
 };
 
 template <
