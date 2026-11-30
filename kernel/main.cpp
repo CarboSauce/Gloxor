@@ -125,7 +125,6 @@ extern "C" void gloxor_main()
     localSched->create_thread(
         "idle",
         []([[maybe_unused]] void*) {
-            arch::start_irq();
             for (;;) {
                 gx::println("[idle] yield");
                 arch::halt();

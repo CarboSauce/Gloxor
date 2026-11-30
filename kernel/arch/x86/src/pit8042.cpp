@@ -29,6 +29,7 @@ static void timer_handler()
     tick += 1;
     gx::pic::send_eoi_master();
     gx::localSched->preempt_tick();
+    gx::localSched->schedule();
 }
 
 static void init_timer()
