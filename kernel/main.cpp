@@ -122,16 +122,6 @@ extern "C" void gloxor_main()
     gx::init_buddy();
     call_global_ctors();
     gx::init_sched();
-    localSched->create_thread(
-        "idle",
-        []([[maybe_unused]] void*) {
-            for (;;) {
-                gx::println("[idle] yield");
-                arch::halt();
-            }
-        },
-        nullptr
-    );
 
     (void)gx::postCpuInit.run();
 

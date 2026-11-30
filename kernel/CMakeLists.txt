@@ -41,6 +41,7 @@ target_sources(kernel
         sched/sched.cppm
         sched/thread.cppm
         sched/scheduler.cppm
+        sched/wait_queue.cppm
 
         gloxor/mutex.cppm
         gloxor/types.cppm
