@@ -149,7 +149,7 @@ inline bool setup_pat()
     wrmsr(msr::IA32_PAT, patlow, pathigh);
     return true;
 }
-void initialize_cpu()
+void init_cpu()
 {
     auto s = arch::percpu_area_size();
     auto buf = gx::boot_alloc(s);

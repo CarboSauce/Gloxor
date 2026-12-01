@@ -75,6 +75,14 @@ extern "C" void gloxor_main();
     .stack_size = 8192,
 };
 
+[[gnu::used, gnu::section(".limine_requests")]]
+limine_mp_request mp_request = {
+    .id = LIMINE_MP_REQUEST_ID,
+    .revision = 0,
+    .response = nullptr,
+    .flags = 0,
+};
+
 inline void initialize_pmm(limine_memmap_response* m)
 {
     auto const* mMap = m->entries;

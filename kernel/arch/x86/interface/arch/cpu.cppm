@@ -13,7 +13,7 @@ inline void halt()
     asm("hlt");
 }
 
-void initialize_cpu();
+void init_cpu();
 
 [[noreturn]] inline void halt_forever()
 {

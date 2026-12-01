@@ -106,7 +106,7 @@ void init_addr_space()
 extern "C" void gloxor_main()
 {
     (void)gx::preCpuInit.run();
-    initialize_cpu();
+    arch::init_cpu();
     for (auto const it : gx::machineInfo.mmapEntries) {
         gx::println(
             "[mmap entries] (%x - %x) %",
