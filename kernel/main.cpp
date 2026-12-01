@@ -45,7 +45,7 @@ inline void map_region(
     auto isalign = [](auto a, auto b) { return a % b == 0; };
 
     while (from < to) {
-        if (to - from > 0x200'000 && isalign(from, 0x200'000)) {
+        if (to - from > 0x200'000 and isalign(from, 0x200'000)) {
             kAddrSpace.early_map_huge(from, start, pp, pc);
             from += 0x200'000;
             start += 0x200'000;
@@ -73,8 +73,8 @@ inline void identity_map()
 {
     for (auto const& it : gx::machineInfo.mmapEntries) {
         if (it.type == BootInfo::MemTypes::usable
-            || it.type == BootInfo::MemTypes::reclaimable
-            || it.type == BootInfo::MemTypes::kernel) {
+            or it.type == BootInfo::MemTypes::reclaimable
+            or it.type == BootInfo::MemTypes::kernel) {
             auto const from = it.base + PHYSICAL_MEM_BASE;
             auto const to = it.base;
             map_region(
