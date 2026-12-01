@@ -12,6 +12,46 @@ import gloxor.system.logging;
 
 export namespace gx {
 
+bool wake_up(Thread* t);
+
+class ThreadTable
+{
+    gx::IrqSpinLock lock;
+    glox::rb_tree_map<Tid, ThreadPtr> threads;
+
+public:
+    void insert(ThreadPtr const& t)
+    {
+        if (not t)
+            return;
+        glox::unique_lock guard { lock };
+        threads.insert_or_assign(t->thread_id(), t);
+    }
+
+    void remove(Tid tid)
+    {
+        glox::unique_lock guard { lock };
+        threads.erase(tid);
+    }
+
+    ThreadPtr find(Tid tid)
+    {
+        glox::unique_lock guard { lock };
+        if (auto opt = threads.at(tid)) {
+            return *opt;
+        }
+        return nullptr;
+    }
+
+    bool wake_up(Tid tid)
+    {
+        ThreadPtr t = find(tid);
+        return t ? gx::wake_up(t.get_ptr()) : false;
+    }
+};
+
+inline ThreadTable threadTable;
+
 class Scheduler
 {
     static constexpr u64 TICK_NS = 10'000'000ULL;
@@ -34,8 +74,8 @@ class Scheduler
         ordered_intrusive_rb_tree<Thread, &Thread::sched_node, CfsCompare>;
 
     RunQueue ready_queue;
-    Thread* current = nullptr;
-    Thread* idle_thread = nullptr;
+    ThreadPtr current = nullptr;
+    ThreadPtr idle_thread = nullptr;
     u64 min_vruntime = 0;
 
     gx::IrqSpinLock lock;
@@ -46,14 +86,14 @@ class Scheduler
     {
         u64 v = min_vruntime;
 
-        if (current != nullptr && current != idle_thread
+        if (current != nullptr and current != idle_thread
             && current->is_runnable())
             v = current->vruntime;
 
-        if (!ready_queue.empty()) {
+        if (not ready_queue.empty()) {
             u64 leftmostV = ready_queue.begin()->vruntime;
             if (current == nullptr or current == idle_thread
-                or !current->is_runnable()
+                or not current->is_runnable()
                 or static_cast<i64>(leftmostV - v) < 0) {
                 v = leftmostV;
             }
@@ -63,9 +103,9 @@ class Scheduler
             min_vruntime = v;
     }
 
-    void enqueue_thread_locked(Thread* t, bool is_wakeup)
+    void enqueue_thread_locked(ThreadPtr t, bool is_wakeup)
     {
-        if (t == nullptr or t == idle_thread or t->on_rq)
+        if (not t or t == idle_thread or t->on_rq)
             return;
 
         if (is_wakeup) {
@@ -77,17 +117,20 @@ class Scheduler
         }
 
         auto [it, inserted] = ready_queue.insert(*t);
-        if (inserted)
+        if (inserted) {
             t->on_rq = true;
+            [[maybe_unused]] Thread* leaked = t.detach();
+        }
     }
 
-    void dequeue_thread_locked(Thread* t)
+    ThreadPtr dequeue_thread_locked(Thread* t)
     {
-        if (t == nullptr || !t->on_rq)
-            return;
+        if (t == nullptr or not t->on_rq)
+            return nullptr;
 
         ready_queue.erase(*t);
         t->on_rq = false;
+        return ThreadPtr(t, glox::adopt_ref);
     }
 
     static u64 calc_delta_fair(u64 delta_ns, Thread const* t)
@@ -99,39 +142,85 @@ class Scheduler
     }
 
 public:
-    void set_current(Thread* t)
-    {
-        current = t;
-    }
-
-    void set_idle(Thread* t)
-    {
-        idle_thread = t;
-    }
-
-    void create_thread(glox::string name, gx::thread_func work, void* arg)
-    {
-        auto thread = new Thread(std::move(name), work, arg);
-        glox::unique_lock guard { lock };
-        thread->vruntime = min_vruntime;
-        enqueue_thread_locked(thread, true);
-    }
-
-    void create_thread(glox::string name, StackBox box)
-    {
-        auto thread = new Thread(std::move(name), std::move(box));
-        glox::unique_lock guard { lock };
-        thread->vruntime = min_vruntime;
-        enqueue_thread_locked(thread, true);
-    }
-
-    void add_thread(Thread* thread)
+    void set_current(ThreadPtr t)
     {
         glox::unique_lock guard { lock };
-        enqueue_thread_locked(thread, true);
+        if (t and t->on_rq) {
+            ready_queue.erase(*t);
+            t->on_rq = false;
+            ThreadPtr dropRqRef(t.get_ptr(), glox::adopt_ref);
+        }
+        if (t) {
+            t->set_state(ThreadState::Running);
+        }
+        current = std::move(t);
+        update_min_vruntime();
     }
 
-    // Wakes a sleeping thread safely (can be called from IRQ or thread context)
+    void set_idle(ThreadPtr t)
+    {
+        glox::unique_lock guard { lock };
+        if (t and t->on_rq) {
+            ready_queue.erase(*t);
+            t->on_rq = false;
+            ThreadPtr dropRqRef(t.get_ptr(), glox::adopt_ref);
+        }
+        if (t) {
+            t->set_state(ThreadState::Running);
+        }
+        idle_thread = std::move(t);
+    }
+
+    ThreadPtr create_thread(
+        glox::string name,
+        gx::thread_func work,
+        void* arg,
+        i32 nice = 0
+    )
+    {
+        auto thread = glox::make_intrusive<Thread>(std::move(name), work, arg);
+        thread->set_nice(nice);
+        threadTable.insert(thread);
+
+        {
+            glox::unique_lock guard { lock };
+            thread->vruntime = min_vruntime;
+            enqueue_thread_locked(thread, true);
+
+            if (current == idle_thread
+                or (current
+                    and static_cast<i64>(current->vruntime - thread->vruntime)
+                            >= static_cast<i64>(MIN_GRANULARITY))) {
+                need_resched.store(true, std::memory_order_release);
+            }
+        }
+
+        return thread;
+    }
+
+    ThreadPtr create_thread(glox::string name, StackBox box, i32 nice = 0)
+    {
+        auto thread
+            = glox::make_intrusive<Thread>(std::move(name), std::move(box));
+        thread->set_nice(nice);
+        threadTable.insert(thread);
+
+        {
+            glox::unique_lock guard { lock };
+            thread->vruntime = min_vruntime;
+            enqueue_thread_locked(thread, true);
+
+            if (current == idle_thread
+                or (current
+                    and static_cast<i64>(current->vruntime - thread->vruntime)
+                            >= static_cast<i64>(MIN_GRANULARITY))) {
+                need_resched.store(true, std::memory_order_release);
+            }
+        }
+
+        return thread;
+    }
+
     bool wake_up(Thread* t)
     {
         if (t == nullptr)
@@ -143,23 +232,18 @@ public:
         if (st == ThreadState::Dead)
             return false;
 
-        // Transition back to Running
         t->set_state(ThreadState::Running);
 
-        // If t is currently executing on this CPU (raced with going to sleep),
-        // it is not in ready_queue yet; schedule() will see state == Running
-        // and keep it.
-        if (t == current)
+        if (t == current.get_ptr())
             return true;
 
-        if (!t->on_rq) {
-            enqueue_thread_locked(t, true);
+        if (not t->on_rq) {
+            enqueue_thread_locked(ThreadPtr(t), true);
 
-            // Check if woken thread should preempt current
             if (current == idle_thread
                 or (current != nullptr
-                    && static_cast<i64>(current->vruntime - t->vruntime)
-                           >= static_cast<i64>(MIN_GRANULARITY))) {
+                    and static_cast<i64>(current->vruntime - t->vruntime)
+                            >= static_cast<i64>(MIN_GRANULARITY))) {
                 need_resched.store(true, std::memory_order_release);
             }
         }
@@ -178,7 +262,7 @@ public:
 
     Thread* current_thread()
     {
-        return current;
+        return current.get_ptr();
     }
 
     void preempt_tick()
@@ -188,7 +272,7 @@ public:
         if (current == nullptr || current == idle_thread)
             return;
 
-        current->vruntime += calc_delta_fair(TICK_NS, current);
+        current->vruntime += calc_delta_fair(TICK_NS, current.get_ptr());
         update_min_vruntime();
 
         if (ready_queue.empty())
@@ -203,30 +287,27 @@ public:
 
     void schedule()
     {
-        Thread* prev = nullptr;
-        Thread* next = nullptr;
+        ThreadPtr prev = nullptr;
+        ThreadPtr next = nullptr;
 
         {
             glox::unique_lock guard { lock };
             need_resched.store(false, std::memory_order_relaxed);
 
-            if (current == nullptr)
+            if (not current) {
                 return;
+            }
 
-            prev = current;
+            prev = std::move(current);
 
-            // Only re-enqueue prev if it is still Running (not sleeping/dead)
-            // and not idle
             if (prev != idle_thread && prev->is_runnable()) {
                 enqueue_thread_locked(prev, false);
             }
 
-            if (!ready_queue.empty()) {
-                next = &(*ready_queue.begin());
-                dequeue_thread_locked(next);
+            if (not ready_queue.empty()) {
+                next = dequeue_thread_locked(&(*ready_queue.begin()));
             } else {
-                // Everyone is sleeping; fall back to idle_thread
-                next = idle_thread != nullptr ? idle_thread : prev;
+                next = idle_thread ? idle_thread : prev;
             }
 
             current = next;
@@ -234,8 +315,14 @@ public:
         }
 
         if (prev != next) {
+            void** prev_sp = &prev->saved_sp();
+            void** next_sp = &next->saved_sp();
+
+            prev.reset();
+            next.reset();
+
             arch::stop_irq();
-            arch::switch_task(&prev->saved_sp(), &next->saved_sp());
+            arch::switch_task(prev_sp, next_sp);
         }
     }
 
@@ -273,13 +360,14 @@ bool wake_up(Thread* t)
 [[noreturn]] void idle_loop(void*)
 {
     for (;;) {
+        arch::start_irq();
         arch::halt();
     }
 }
 
 void init_sched()
 {
-    auto boot = new Thread(
+    auto boot = glox::make_intrusive<Thread>(
         "boot",
         StackBox {
             (void*)gx::machineInfo.mainStack,
@@ -287,47 +375,13 @@ void init_sched()
         }
     );
 
-    auto idle = new Thread("idle", idle_loop, nullptr);
+    auto idle = glox::make_intrusive<Thread>("idle", idle_loop, nullptr);
 
-    localSched->set_current(boot);
-    localSched->set_idle(idle);
+    threadTable.insert(boot);
+    threadTable.insert(idle);
+
+    localSched->set_current(std::move(boot));
+    localSched->set_idle(std::move(idle));
 }
 
-class ThreadTable
-{
-    gx::IrqSpinLock lock;
-    glox::rb_tree_map<Tid, ThreadPtr> threads;
-
-public:
-    void insert(ThreadPtr const& t)
-    {
-        if (!t)
-            return;
-        glox::unique_lock guard { lock };
-        threads.insert_or_assign(t->thread_id(), t);
-    }
-
-    void remove(Tid tid)
-    {
-        glox::unique_lock guard { lock };
-        threads.erase(tid);
-    }
-
-    ThreadPtr find(Tid tid)
-    {
-        glox::unique_lock guard { lock };
-        if (auto opt = threads.at(tid)) {
-            return *opt;
-        }
-        return nullptr;
-    }
-
-    bool wake_up(Tid tid)
-    {
-        ThreadPtr t = find(tid);
-        return t ? gx::wake_up(t.get_ptr()) : false;
-    }
-};
-
-inline ThreadTable threadTable;
 } // namespace gx
