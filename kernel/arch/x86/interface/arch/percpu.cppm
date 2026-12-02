@@ -25,7 +25,7 @@ export namespace arch {
     return static_cast<size_t>(__percpu_end - __percpu_start);
 }
 
-void initialize_percpu(void* buf, size_t s)
+void init_percpu(void* buf, size_t s)
 {
     glox::memcpy(buf, __percpu_start, s);
     uintptr_t const base = reinterpret_cast<uintptr_t>(buf);

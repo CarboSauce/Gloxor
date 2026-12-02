@@ -148,6 +148,59 @@ inline void setup_kernelmemmap(limine_memmap_response* m)
         = glox::span<gx::BootInfo::MemoryMap>(memmap, memmap + entryCount);
 }
 
+void ap_entry(limine_mp_info* mp)
+{
+    auto i = mp->extra_argument;
+    arch::init_cpu_ap(i);
+    gx::machineInfo.cpuInfo.onlineCpus.fetch_add(1, std::memory_order_release);
+
+    arch::halt_forever();
+}
+
+void init_smp_limine(limine_mp_response* mp)
+{
+    if (mp == nullptr) {
+        gx::println("[limine] mp is null");
+        return;
+    }
+
+    auto& cpuInfo = gx::machineInfo.cpuInfo;
+    gx::machineInfo.cpuInfo.count = mp->cpu_count;
+    gx::machineInfo.cpuInfo.archCpuInfo.bspLapic = mp->bsp_lapic_id;
+    gx::machineInfo.cpuInfo.archCpuInfo.payload = mp;
+    gx::println("[limine] % cpus found", cpuInfo.count);
+}
+
+namespace arch {
+extern "C++" void init_smp()
+{
+    auto cpuCount = gx::machineInfo.cpuInfo.count;
+    auto mp = (limine_mp_response*)gx::machineInfo.cpuInfo.archCpuInfo.payload;
+    auto const bspLapic = gx::machineInfo.cpuInfo.archCpuInfo.bspLapic;
+
+    u32 slot = 1;
+    for (u32 i = 0; i != cpuCount; ++i) {
+        auto* cpu = mp->cpus[i];
+        if (cpu->lapic_id == bspLapic) {
+            gx::machineInfo.cpuInfo.onlineCpus.fetch_add(
+                1, std::memory_order_release
+            );
+            continue;
+        }
+
+        cpu->extra_argument = slot++;
+        __atomic_store_n(&cpu->goto_address, &ap_entry, __ATOMIC_RELEASE);
+    }
+
+    while (gx::machineInfo.cpuInfo.onlineCpus.load(std::memory_order_acquire)
+           < cpuCount) {
+        arch::spinloop_hint();
+    }
+
+    gx::println("[limine] % CPUs online", cpuCount);
+}
+} // namespace arch
+
 void limine_main()
 {
     if (auto resp = memmap_request.response; resp != nullptr) {
@@ -183,9 +236,12 @@ void limine_main()
             = arch::kernelPhysOffset - arch::kernelVirtOffset;
     }
 
+    init_smp_limine(mp_request.response);
+
     gx::machineInfo.kernelCode = { kernelFileBegin, kernelFileEnd };
     auto stack = (uintptr_t)gx::page_alloc(2);
     gx::machineInfo.mainStackSize = 4096 * 2;
     gx::machineInfo.mainStack = stack + 4096 * 2;
+
     arch::run_on_stack(gx::machineInfo.mainStack, gloxor_main);
 }

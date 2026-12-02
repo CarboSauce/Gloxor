@@ -35,22 +35,25 @@ struct vec2
 template <typename T>
 class span
 {
-    T *from, *to;
+    T* from;
+    size_t size_;
 
 public:
     using iterator = T*;
     constexpr span()
         : from(nullptr)
-        , to(nullptr)
+        , size_(0)
     {
     }
     constexpr span(T* from, T* to)
         : from(from)
-        , to(to)
+        , size_(to - from)
     {
-        GLOX_ASSERT(
-            this->from < this->to, "Span shouldn't have negative range!"
-        );
+    }
+    constexpr span(T* from, size_t size)
+        : from(from)
+        , size_(size)
+    {
     }
     [[nodiscard]] constexpr iterator begin() const
     {
@@ -58,11 +61,11 @@ public:
     }
     [[nodiscard]] constexpr iterator end() const
     {
-        return to;
+        return from + size_;
     }
     [[nodiscard]] constexpr size_t size() const
     {
-        return to - from;
+        return size_;
     }
     constexpr T const& operator[](size_t i) const
     {
@@ -80,7 +83,7 @@ public:
         if constexpr (I == 0)
             return sp.from;
         if constexpr (I == 1)
-            return sp.to;
+            return sp.from + sp.size_;
     }
 };
 template <typename T>

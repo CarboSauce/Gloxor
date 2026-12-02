@@ -122,6 +122,13 @@ extern "C" void gloxor_main()
     gx::init_buddy();
     call_global_ctors();
     gx::init_sched();
+    gx::println(
+        "[cpu] per cpu vars % % %",
+        &gx::machineInfo,
+        gx::machineInfo.cpuInfo.perCpuVars.begin(),
+        gx::machineInfo.cpuInfo.perCpuVars.size()
+    );
+    arch::init_smp();
 
     (void)gx::postCpuInit.run();
 

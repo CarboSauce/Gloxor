@@ -8,12 +8,12 @@ import gloxor.types;
 import std.compat;
 import arch_asm.msr;
 import glox;
+import gloxor.kinfo;
+import gloxor.kinfo;
 
 #include "cpuid.h"
 #include "gloxor/test.hpp"
 
-/*
-[[gnu::no_caller_saved_registers]] extern "C" void _gloxAsmLongJump(); */
 using namespace arch;
 using namespace gx;
 using namespace arch::vmem;
@@ -125,9 +125,10 @@ extern "C" void int_handle(
     }
 }
 
-inline void initialize_gdt();
-inline void initialize_interrupts();
-inline void initialize_cpu_extensions();
+inline void init_gdt();
+inline void init_idt();
+inline void register_idt();
+inline void init_cpu_extensions();
 
 namespace arch {
 
@@ -149,14 +150,30 @@ inline bool setup_pat()
     wrmsr(msr::IA32_PAT, patlow, pathigh);
     return true;
 }
+void init_cpu_ap(u32 index)
+{
+    auto s = arch::percpu_area_size();
+    auto buf = gx::machineInfo.cpuInfo.perCpuVars[index];
+    init_percpu(buf, s);
+    init_gdt();
+    init_idt();
+    init_cpu_extensions();
+    setup_pat();
+}
 void init_cpu()
 {
     auto s = arch::percpu_area_size();
-    auto buf = gx::boot_alloc(s);
-    arch::initialize_percpu(buf, s);
-    initialize_gdt();
-    initialize_interrupts();
-    initialize_cpu_extensions();
+    auto const coreCount = gx::machineInfo.cpuInfo.count;
+    auto const buf = (void**)gx::boot_alloc(sizeof(void*) * coreCount);
+    gx::machineInfo.cpuInfo.perCpuVars = { buf, coreCount };
+    for (auto i = 0uz; i != coreCount; ++i) {
+        gx::machineInfo.cpuInfo.perCpuVars[i] = gx::boot_alloc(s);
+    }
+    arch::init_percpu(gx::machineInfo.cpuInfo.perCpuVars[0], s);
+    init_gdt();
+    register_idt();
+    init_idt();
+    init_cpu_extensions();
     if (setup_pat())
         gx::log_debug("PAT supported on boot cpu\r\n");
 
@@ -165,7 +182,7 @@ void init_cpu()
 
 } // namespace arch
 
-inline void initialize_gdt()
+inline void init_gdt()
 {
     stop_irq();
 
@@ -199,17 +216,19 @@ inline void initialize_gdt()
 }
 
 extern "C" u64 intVector[256];
-inline void initialize_interrupts()
+inline void register_idt()
 {
-
     for (u64 i = 0; i < 256; ++i) {
         idt_list[i].register_handler(intVector[i], 0x8, 0, IDT_INTERRUPTGATE);
     }
+}
+inline void init_idt()
+{
     IdtPointer idtPtr = { sizeof(idt_list) - 1, idt_list.data };
     load_idt(idtPtr);
 }
 
-inline void initialize_cpu_extensions()
+inline void init_cpu_extensions()
 {
     u32 eax, ebx, ecx, edx;
     __cpuid(0x1, eax, ebx, ecx, edx);

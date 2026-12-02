@@ -23,7 +23,10 @@ extern "C++" void exec_assert(char const* message, std::source_location loc)
 namespace gx {
 size_t BufferStream::flush()
 {
-    glox::unique_lock _ { lock };
+    return flush_unlocked();
+}
+size_t BufferStream::flush_unlocked()
+{
     gx::term::write_str(buffer, i);
     print_e9(buffer, i);
     auto tmp = i;

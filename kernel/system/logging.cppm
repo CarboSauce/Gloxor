@@ -10,13 +10,13 @@ class BufferStream
 {
     int i = 0;
     char buffer[512];
-    gx::IrqSpinLock lock;
+    gx::IrqSpinLock lock_;
 
 public:
     size_t write(char c)
     {
         if (i == sizeof(buffer)) {
-            flush();
+            flush_unlocked();
             i = 0;
         }
         if (c != '\n') {
@@ -24,13 +24,22 @@ public:
         } else {
             buffer[i++] = '\r';
             buffer[i++] = '\n';
-            flush();
+            flush_unlocked();
         }
 
         return i;
     }
 
+    void lock()
+    {
+        lock_.lock();
+    }
+    void unlock()
+    {
+        lock_.unlock();
+    }
     size_t flush();
+    size_t flush_unlocked();
 };
 enum class LogLevel
 {
@@ -45,11 +54,13 @@ inline LogLevel LogLevelCap = LogLevel(LOG_LEVEL);
 template <typename... Args>
 void print(glox::format_string<Args...> fmt, Args&&... args)
 {
+    glox::unique_lock _ { logStream };
     glox::format_to(logStream, fmt, FORWARD(args)...);
 }
 template <typename... Args>
 void println(glox::format_string<Args...> fmt, Args&&... args)
 {
+    glox::unique_lock _ { logStream };
     glox::format_to(logStream, fmt, FORWARD(args)...);
     logStream.write('\r');
     logStream.write('\n');
@@ -58,12 +69,14 @@ void println(glox::format_string<Args...> fmt, Args&&... args)
 template <typename... Args>
 void log(LogLevel lvl, glox::format_string<Args...> fmt, Args&&... args)
 {
+    glox::unique_lock _ { logStream };
     if (lvl < LogLevelCap)
         glox::format_to(logStream, fmt, FORWARD(args)...);
 }
 template <typename... Args>
 void logln(LogLevel lvl, glox::format_string<Args...> fmt, Args&&... args)
 {
+    glox::unique_lock _ { logStream };
     if (lvl < LogLevelCap) {
         glox::format_to(logStream, fmt, FORWARD(args)...);
         logStream.write('\r');
@@ -74,12 +87,14 @@ void logln(LogLevel lvl, glox::format_string<Args...> fmt, Args&&... args)
 template <typename... Args>
 void log_fatal(glox::format_string<Args...> fmt, Args&&... args)
 {
+    glox::unique_lock _ { logStream };
     if (LogLevel::fatal < LogLevelCap)
         glox::format_to(logStream, fmt, FORWARD(args)...);
 }
 template <typename... Args>
 void log_trace(glox::format_string<Args...> fmt, Args&&... args)
 {
+    glox::unique_lock _ { logStream };
     if (LogLevel::trace < LogLevelCap) {
         glox::format_to(logStream, fmt, FORWARD(args)...);
     }
@@ -87,12 +102,14 @@ void log_trace(glox::format_string<Args...> fmt, Args&&... args)
 template <typename... Args>
 void log_debug(glox::format_string<Args...> fmt, Args&&... args)
 {
+    glox::unique_lock _ { logStream };
     if (LogLevel::debug < LogLevelCap)
         glox::format_to(logStream, fmt, FORWARD(args)...);
 }
 template <typename... Args>
 void logln_fatal(glox::format_string<Args...> fmt, Args&&... args)
 {
+    glox::unique_lock _ { logStream };
     if (LogLevel::fatal < LogLevelCap) {
         glox::format_to(logStream, fmt, FORWARD(args)...);
         logStream.write('\r');
@@ -103,6 +120,7 @@ void logln_fatal(glox::format_string<Args...> fmt, Args&&... args)
 template <typename... Args>
 void logln_trace(glox::format_string<Args...> fmt, Args&&... args)
 {
+    glox::unique_lock _ { logStream };
     if (LogLevel::trace < LogLevelCap) {
         glox::format_to(logStream, fmt, FORWARD(args)...);
         logStream.write('\r');
@@ -113,6 +131,7 @@ void logln_trace(glox::format_string<Args...> fmt, Args&&... args)
 template <typename... Args>
 void logln_debug(glox::format_string<Args...> fmt, Args&&... args)
 {
+    glox::unique_lock _ { logStream };
     if (LogLevel::debug < LogLevelCap) {
         glox::format_to(logStream, fmt, FORWARD(args)...);
         logStream.write('\r');

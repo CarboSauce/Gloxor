@@ -3,6 +3,7 @@ import std;
 import std.compat;
 import glox;
 import gloxor.types;
+import arch;
 #include <glox/assert.hpp>
 
 export namespace gx {
@@ -40,8 +41,17 @@ struct BootInfo
         u8 blueMaskShift;
     };
 
+    struct CpuInfo
+    {
+        usize count;
+        glox::span<void*> perCpuVars;
+        arch::CpuInfo archCpuInfo;
+        std::atomic<u32> onlineCpus;
+    };
+
     ::glox::span<MemoryMap> mmapEntries;
     FbInfo fbInfoEntry;
+    CpuInfo cpuInfo;
     uintptr_t mainStack;
     uintptr_t mainStackSize;
     ::glox::span<u8> kernelCode;
@@ -69,5 +79,5 @@ std::string_view memtype_to_str(BootInfo::MemTypes memtype)
     GLOX_UNREACHABLE();
     return "UNKNOWN";
 }
-inline gx::BootInfo machineInfo;
+constinit inline gx::BootInfo machineInfo = { };
 } // namespace gx

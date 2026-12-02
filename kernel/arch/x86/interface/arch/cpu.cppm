@@ -14,6 +14,14 @@ inline void halt()
 }
 
 void init_cpu();
+extern "C++" void init_smp();
+void init_cpu_ap(u32 index);
+
+struct CpuInfo
+{
+    u64 bspLapic;
+    void* payload;
+};
 
 [[noreturn]] inline void halt_forever()
 {
