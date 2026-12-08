@@ -5,7 +5,7 @@ import std.compat;
 import arch.paging;
 
 export namespace gx {
-class alignas(arch::vmem::pageSize) VSpace
+class alignas(arch::vmem::PAGE_SIZE) VSpace
 {
     // arch defined handle
     arch::vmem::vmemCtxT ptable;

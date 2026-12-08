@@ -1,12 +1,12 @@
 add_executable( kernel
     main.cpp
     abi.cpp
-    string.cpp
-    gloxor/mutex.cpp
+    string.cpp gloxor/mutex.cpp
     system/danger.cpp
     system/logging.cpp
     system/font.cpp
     system/terminal.cpp
+    system/acpi.cpp
     memory/buddy.cpp
     memory/pmm.cpp
     memory/alloc.cpp
@@ -93,6 +93,23 @@ if (flanterm_ADDED)
         "${flanterm_SOURCE_DIR}/src/flanterm.c"
         "${flanterm_SOURCE_DIR}/src/flanterm_backends/fb.c"
     )
+endif()
+
+CPMAddPackage(
+    NAME uacpi
+    GIT_REPOSITORY "https://github.com/uACPI/uACPI/"
+    GIT_TAG 7.0.0
+    DOWNLOAD_ONLY
+)
+
+if (uacpi_ADDED)
+    include(${uacpi_SOURCE_DIR}/uacpi.cmake)
+    target_sources(kernel PRIVATE ${UACPI_SOURCES})
+    target_include_directories(
+        kernel
+        PRIVATE ${UACPI_INCLUDES}
+    )
+    target_compile_definitions(kernel PRIVATE UACPI_BAREBONES_MODE)
 endif()
 
 target_compile_options(kernel PRIVATE

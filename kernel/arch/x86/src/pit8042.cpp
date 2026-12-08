@@ -55,7 +55,7 @@ void sleep(u64 curTicks, u64 ms)
 }
 
 glox::initgraph::task pitTimerTask {
-    &gx::postCpuInit,
+    &gx::preSchedInit,
     "pit_timer",
     glox::initgraph::require {
         gx::pic_init_stage(),

@@ -2,6 +2,7 @@ export module gloxor.memory.pmm;
 import std;
 import glox;
 import gloxor.types;
+import gloxor.initgraph;
 
 #if defined(__GNUC__) && !defined(__clang__)
 #define mallocAttribute(...) malloc(__VA_ARGS__)
@@ -52,4 +53,5 @@ void* page_alloc(usize pageCount = 1);
 //     aligned(gx::pmmChunkSize)]]
 void* page_alloc_z(usize pageCount = 1);
 
+glox::initgraph::stage* boot_alloc_stage();
 } // namespace gx

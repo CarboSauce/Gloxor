@@ -305,6 +305,27 @@ void page_dealloc(void* ptr, usize pageCount)
     boot_dealloc(ptr, gx::pmmChunkSize * pageCount);
 }
 
+glox::initgraph::stage* boot_alloc_stage()
+{
+    static glox::initgraph::stage st {
+        &gx::preCpuInit,
+        "boot_alloc.init",
+    };
+
+    return &st;
+}
+glox::initgraph::task initBootAlloc {
+    &gx::preCpuInit,
+    "boot_alloc.init",
+    glox::initgraph::entail { boot_alloc_stage() },
+    []() {
+        kPollyAlloc.set_alloc(boot_alloc);
+        kPollyAlloc.set_dealloc(boot_dealloc);
+        kPollyPageAlloc.set_alloc(page_alloc);
+        kPollyPageAlloc.set_dealloc(page_dealloc);
+    },
+};
+
 } // namespace gx
 
 #ifdef TEST

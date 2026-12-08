@@ -20,7 +20,7 @@ static void init_keyboard()
 }
 
 glox::initgraph::task ps2KeyboardTask {
-    &gx::postCpuInit,
+    &gx::preSchedInit,
     "ps2_keyboard",
     glox::initgraph::require {
         gx::pic_init_stage(),

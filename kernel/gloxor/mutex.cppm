@@ -39,4 +39,23 @@ public:
         l.unlock();
     }
 };
+
+class IrqFairSpinLock
+{
+    gx::IrqDisabler l;
+    glox::fair_spinlock s;
+
+public:
+    void lock()
+    {
+        l.lock();
+        s.lock();
+    }
+
+    void unlock()
+    {
+        s.unlock();
+        l.unlock();
+    }
+};
 }; // namespace gx

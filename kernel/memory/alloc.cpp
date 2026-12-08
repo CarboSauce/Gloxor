@@ -8,16 +8,11 @@ import gloxor.memory.pmm;
 import gloxor.system.danger;
 import gloxor.system.percpu;
 import arch.percpu;
+import arch.paging;
 import std;
 import std.compat;
 
 #include "glox/assert.hpp"
-
-namespace gx {
-void* memalloc(usize size);
-void memdealloc(void* ptr, usize size);
-void memdealloc(void* ptr);
-} // namespace gx
 
 extern "C++"
 {
@@ -257,13 +252,15 @@ static global_heap_alloc globalHeap;
 
 static constexpr bool TRACK_MEMALLOC = true;
 
-void* memalloc(usize size)
+void* memalloc(usize size, usize alignment)
 {
     gx::IrqScopeLock _;
     if constexpr (TRACK_MEMALLOC) {
-        gx::println("[memalloc] Allocating with size %", size);
+        gx::println(
+            "[memalloc] Allocating size % with alignment %", size, alignment
+        );
     }
-    return globalHeap.alloc(size).ptr;
+    return globalHeap.alloc(size, alignment).ptr;
 }
 
 void memdealloc(void* ptr, usize size)
@@ -284,4 +281,19 @@ void memdealloc(void* ptr)
     return globalHeap.dealloc(ptr);
 }
 
+glox::initgraph::task initKheapAlloc {
+    &gx::preSchedInit,
+    "boot_alloc.init",
+    glox::initgraph::entail { kheap_stage() },
+    []() {
+        kPollyAlloc.set_alloc(memalloc);
+        kPollyAlloc.set_dealloc(+[](void* p, size_t s) { memdealloc(p, s); });
+        kPollyPageAlloc.set_alloc(+[](size_t pc) {
+            return buddy_alloc(arch::vmem::PAGE_SIZE * pc);
+        });
+        kPollyPageAlloc.set_dealloc(+[](void* p, size_t pc) {
+            buddy_free(p, arch::vmem::PAGE_SIZE * pc);
+        });
+    },
+};
 } // namespace gx

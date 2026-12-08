@@ -29,8 +29,8 @@ enum class PageCaching
     cacheDisable = 2,
     writeCombine = 3
 };
-constexpr u64 pageSize = 0x1000;
-constexpr vpage_flags defFlags = x86::vmem::writable | x86::vmem::present;
+constexpr u64 PAGE_SIZE = 0x1000;
+constexpr vpage_flags DEF_FLAGS = x86::vmem::writable | x86::vmem::present;
 /**
  * @brief class for managing virtual memory context
  *
@@ -52,15 +52,13 @@ bool map_huge_page(
     vmemCtxT,
     vaddr from,
     vaddr to,
-    vpage_flags flags = arch::vmem::defFlags,
-    glox::function_ref<void*(void)> pageAllocCb = vmm_early_alloc
+    vpage_flags flags = arch::vmem::DEF_FLAGS
 );
 bool map(
     vmemCtxT,
     vaddr from,
     vaddr to,
-    vpage_flags flags = arch::vmem::defFlags,
-    glox::function_ref<void*(void)> pageAllocCb = vmm_early_alloc
+    vpage_flags flags = arch::vmem::DEF_FLAGS
 );
 /**
  * @brief Unmap virtual address from current context

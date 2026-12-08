@@ -10,6 +10,7 @@ import arch_asm.msr;
 import glox;
 import gloxor.kinfo;
 import gloxor.kinfo;
+import gloxor.sched.scheduler;
 
 #include "cpuid.h"
 #include "gloxor/test.hpp"
@@ -159,6 +160,8 @@ void init_cpu_ap(u32 index)
     init_idt();
     init_cpu_extensions();
     setup_pat();
+    kAddrSpace.make_current();
+    gx::init_sched();
 }
 void init_cpu()
 {

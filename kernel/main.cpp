@@ -60,7 +60,7 @@ inline void map_kernel()
 {
     size_t size = (kernelFileEnd - kernelFileBegin);
     gx::logln_debug("kernelPhysOffset: %", kernelPhysOffset);
-    for (size_t i = 0; i < size; i += pageSize) {
+    for (size_t i = 0; i < size; i += PAGE_SIZE) {
         kAddrSpace.early_map(
             (vaddr)kernelFileBegin + i,
             kernelPhysOffset + i,
@@ -105,6 +105,7 @@ void init_addr_space()
 
 extern "C" void gloxor_main()
 {
+    call_global_ctors();
     (void)gx::preCpuInit.run();
     arch::init_cpu();
     for (auto const it : gx::machineInfo.mmapEntries) {
@@ -115,12 +116,13 @@ extern "C" void gloxor_main()
             gx::memtype_to_str(it.type)
         );
     }
+    (void)gx::postCpuInit.run();
     gx::term::init_term(gx::machineInfo.fbInfoEntry);
     init_addr_space();
     kAddrSpace.make_current();
     init_pfndb();
     gx::init_buddy();
-    call_global_ctors();
+    (void)gx::preSchedInit.run();
     gx::init_sched();
     gx::println(
         "[cpu] per cpu vars % % %",
@@ -129,8 +131,7 @@ extern "C" void gloxor_main()
         gx::machineInfo.cpuInfo.perCpuVars.size()
     );
     arch::init_smp();
-
-    (void)gx::postCpuInit.run();
+    (void)gx::postSchedInit.run();
 
 #ifdef GLOXTESTING
     gx::ktestContext.run();

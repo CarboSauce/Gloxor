@@ -1,6 +1,6 @@
 export module gloxor.initgraph;
 
-import gloxor.system;
+import gloxor.system.logging;
 export import glox;
 
 export namespace gx {

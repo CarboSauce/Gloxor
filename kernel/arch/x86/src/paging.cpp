@@ -34,7 +34,7 @@ glox::pair<PageTable<I - 1> const*, bool> translate_single_entry(
 }
 
 namespace arch::vmem {
-inline bool alloc_page_if_needed(u64& entry, u64 mask, auto& page_alloc)
+inline bool alloc_page_if_needed(u64& entry, u64 mask)
 {
     if (entry & present)
         return true;
@@ -47,42 +47,30 @@ inline bool alloc_page_if_needed(u64& entry, u64 mask, auto& page_alloc)
     return true;
 }
 
-bool map_huge_page(
-    vmemCtxT context,
-    vaddr from,
-    vaddr to,
-    u64 mask,
-    glox::function_ref<void*(void)> pageAllocCb
-)
+bool map_huge_page(vmemCtxT context, vaddr from, vaddr to, u64 mask)
 {
     auto* ctx = (PageTable<4>*)context;
     auto& e4 = ctx->entry(from);
-    auto res = alloc_page_if_needed(e4.entry, mask, pageAllocCb);
+    auto res = alloc_page_if_needed(e4.entry, mask);
     GLOX_ASSERT(res);
     auto& e3 = e4.vaddr()->entry(from);
-    res = alloc_page_if_needed(e3.entry, mask, pageAllocCb);
+    res = alloc_page_if_needed(e3.entry, mask);
     GLOX_ASSERT(res);
     e3.vaddr()->entry(from).entry = mask_entry(to & ~0x100000, mask | granul);
     return true;
 }
 
-bool map(
-    vmemCtxT context,
-    vaddr from,
-    vaddr to,
-    u64 mask,
-    glox::function_ref<void*(void)> pageAllocCb
-)
+bool map(vmemCtxT context, vaddr from, vaddr to, u64 mask)
 {
     auto* ctx = (PageTable<4>*)context;
     auto& e4 = ctx->entry(from);
-    auto res = alloc_page_if_needed(e4.entry, mask, pageAllocCb);
+    auto res = alloc_page_if_needed(e4.entry, mask);
     GLOX_ASSERT(res);
     auto& e3 = e4.vaddr()->entry(from);
-    res = alloc_page_if_needed(e3.entry, mask, pageAllocCb);
+    res = alloc_page_if_needed(e3.entry, mask);
     GLOX_ASSERT(res);
     auto& e2 = e3.vaddr()->entry(from);
-    res = alloc_page_if_needed(e2.entry, mask, pageAllocCb);
+    res = alloc_page_if_needed(e2.entry, mask);
     GLOX_ASSERT(res);
     e2.vaddr()->entry(from).entry = mask_entry(get_physical(to), mask);
     return true;

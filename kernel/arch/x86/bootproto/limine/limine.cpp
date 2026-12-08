@@ -154,7 +154,10 @@ void ap_entry(limine_mp_info* mp)
     arch::init_cpu_ap(i);
     gx::machineInfo.cpuInfo.onlineCpus.fetch_add(1, std::memory_order_release);
 
-    arch::halt_forever();
+    while (1) {
+        gx::println("[ap] yield");
+        arch::halt();
+    }
 }
 
 void init_smp_limine(limine_mp_response* mp)

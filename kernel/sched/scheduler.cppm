@@ -16,7 +16,7 @@ bool wake_up(Thread* t);
 
 class ThreadTable
 {
-    gx::IrqSpinLock lock;
+    gx::IrqFairSpinLock lock;
     glox::rb_tree_map<Tid, ThreadPtr> threads;
 
 public:
@@ -78,7 +78,7 @@ class Scheduler
     ThreadPtr idle_thread = nullptr;
     u64 min_vruntime = 0;
 
-    gx::IrqSpinLock lock;
+    gx::IrqFairSpinLock lock;
     std::atomic<u32> preempt_disable_count { 0 };
     std::atomic<bool> need_resched { false };
 

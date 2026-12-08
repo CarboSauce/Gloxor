@@ -93,7 +93,7 @@ namespace gx {
 glox::initgraph::stage* pic_init_stage()
 {
     static glox::initgraph::stage st {
-        &gx::postCpuInit,
+        &gx::preSchedInit,
         "pic8042_controller.init",
     };
 
@@ -102,7 +102,7 @@ glox::initgraph::stage* pic_init_stage()
 } // namespace gx
 
 glox::initgraph::task pic8042Task {
-    &gx::postCpuInit,
+    &gx::preSchedInit,
     "pic8042_controller",
     glox::initgraph::entail { pic_init_stage() },
     init_pic,
