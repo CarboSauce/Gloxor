@@ -59,7 +59,7 @@ struct alignas(0x1000) PageTable;
 template <size_t I>
 struct PageEntry
 {
-    constexpr static size_t lvl = I;
+    constexpr static size_t LVL = I;
     u64 entry;
     void set(vaddr addr, PagingBits mask)
     {
@@ -74,14 +74,29 @@ struct PageEntry
         auto realaddr = paddr();
         if (realaddr < arch::PHYSICAL_MEM_BASE)
             realaddr += arch::PHYSICAL_MEM_BASE;
-        return reinterpret_cast<PageTable<PageLevel(lvl - 1)>*>(realaddr);
+        return reinterpret_cast<PageTable<PageLevel(LVL - 1)>*>(realaddr);
     }
     auto vaddr()
     {
-        // :tf:
-        return const_cast<PageTable<PageLevel(lvl - 1)>*>(
-            static_cast<PageEntry<I> const&>(*this).vaddr()
-        );
+        auto realaddr = paddr();
+        if (realaddr < arch::PHYSICAL_MEM_BASE)
+            realaddr += arch::PHYSICAL_MEM_BASE;
+        return reinterpret_cast<PageTable<PageLevel(LVL - 1)>*>(realaddr);
+    }
+    constexpr bool is_present() const
+    {
+        return (entry & present) != 0;
+    }
+    constexpr bool is_huge() const
+    {
+        if constexpr (I == lvl1)
+            return false;
+        else
+            return (entry & granul) != 0;
+    }
+    void clear()
+    {
+        entry = 0;
     }
 };
 
@@ -92,12 +107,15 @@ struct PageEntry
 template <size_t I>
 struct alignas(0x1000) PageTable
 {
-    static constexpr size_t lvl = I;
+    static constexpr size_t LVL = I;
     static_assert(
-        lvl > 0 && lvl < 5,
+        LVL > 0 and LVL < 5,
         "Page table level must be between 1 and 4"
     );
-    static constexpr size_t shift = lvl * 9 + 3;
+    static constexpr size_t SHIFT = LVL * 9 + 3;
+    static constexpr size_t PAGE_SIZE = size_t(1) << SHIFT; // 4K, 2M, 1G, 512G
+    static constexpr vaddr PAGE_MASK = ~(PAGE_SIZE - 1);
+
     PageEntry<I> entries[512];
 
     auto begin()
@@ -110,7 +128,7 @@ struct alignas(0x1000) PageTable
     }
     auto index(vaddr addr) const
     {
-        return (addr >> shift) & 0x1ff;
+        return (addr >> SHIFT) & 0x1ff;
     }
     PageEntry<I> const& entry(vaddr addr) const
     {
@@ -118,7 +136,6 @@ struct alignas(0x1000) PageTable
     }
     PageEntry<I>& entry(vaddr addr)
     {
-        // :tf:
         return const_cast<PageEntry<I>&>(
             static_cast<PageTable<I> const&>(*this).entry(addr)
         );
@@ -137,10 +154,10 @@ struct alignas(0x1000) PageTable
     }
     auto next(vaddr addr)
     {
-        // :tf:
-        return const_cast<PageEntry<I>&>(
-            static_cast<PageTable<I> const&>(*this).next(addr)
+        static_assert(
+            I > PageLevel::lvl1, "Can't get next table from lvl1 page table"
         );
+        return entries[index(addr)].vaddr();
     }
 };
 

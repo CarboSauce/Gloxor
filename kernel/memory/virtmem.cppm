@@ -3,18 +3,17 @@ import arch;
 import gloxor.types;
 import std.compat;
 import arch.paging;
+import glox;
 
 export namespace gx {
 class alignas(arch::vmem::PAGE_SIZE) VSpace
 {
     // arch defined handle
-    arch::vmem::vmemCtxT ptable;
+    arch::vmem::VmemCtxT ptable;
 
 public:
     using CacheMode = arch::vmem::PageCaching;
     using Privileges = arch::vmem::PagePrivileges;
-    bool early_map(vaddr from, paddr to, Privileges, CacheMode);
-    bool early_map_huge(vaddr from, paddr to, Privileges, CacheMode);
     bool map(vaddr from, paddr to, Privileges, CacheMode);
     bool map_huge(vaddr from, paddr to, Privileges, CacheMode);
     bool unmap(vaddr whichVirtual);
@@ -27,7 +26,30 @@ public:
     VSpace& operator=(VSpace const&) = delete;
 };
 
-extern VSpace kAddrSpace;
-[[nodiscard]] void* vmap_iomem(paddr base, size_t len, arch::vmem::PageCaching);
-void vunmap_iomem(void* ptr);
+class alignas(arch::vmem::PAGE_SIZE) VKSpace
+{
+    arch::vmem::VmemCtxT ptable;
+
+public:
+    using CacheMode = arch::vmem::PageCaching;
+    using Privileges = arch::vmem::PagePrivileges;
+
+    VKSpace() = default;
+    static glox::option<VKSpace> create();
+    void destroy();
+    VKSpace(VSpace const&) = delete;
+    VKSpace& operator=(VSpace const&) = delete;
+
+    bool map(vaddr from, paddr to, Privileges, CacheMode);
+    bool map_huge(vaddr from, paddr to, Privileges, CacheMode);
+    bool unmap(vaddr whichVirtual);
+    paddr translate(vaddr from);
+    void make_current();
+    void* valloc(paddr to, usize size, Privileges priv, CacheMode cache);
+    void vdealloc(vaddr from);
+    void* alloc(usize size, usize alignment);
+    void dealloc(void* ptr, usize size);
+};
+
+extern VKSpace kAddrSpace;
 } // namespace gx

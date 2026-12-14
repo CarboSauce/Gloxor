@@ -35,7 +35,7 @@ constexpr vpage_flags DEF_FLAGS = x86::vmem::writable | x86::vmem::present;
  * @brief class for managing virtual memory context
  *
  */
-using vmemCtxT = u64[512];
+using VmemCtxT = u64[512];
 void* vmm_early_alloc()
 {
     return gx::page_alloc();
@@ -49,13 +49,13 @@ void* vmm_early_alloc()
  * @return false Mapping failed
  */
 bool map_huge_page(
-    vmemCtxT,
+    VmemCtxT,
     vaddr from,
     vaddr to,
     vpage_flags flags = arch::vmem::DEF_FLAGS
 );
 bool map(
-    vmemCtxT,
+    VmemCtxT,
     vaddr from,
     vaddr to,
     vpage_flags flags = arch::vmem::DEF_FLAGS
@@ -67,14 +67,14 @@ bool map(
  * @return true Success
  * @return false Unmapping failed, if even possible
  */
-bool unmap(vmemCtxT, vaddr whichVirtual);
+bool unmap(VmemCtxT, vaddr whichVirtual);
 /**
  * @brief Translate virtual address to physical address
  *
  * @param from Virtual address to translate
  * @return void* Physical Address from translation
  */
-vaddr translate(vmemCtxT, vaddr from);
+vaddr translate(VmemCtxT, vaddr from);
 /**
  * @brief Initialize Virtual memory context
  * @note Possibly allocating, hence we need to return error
@@ -83,21 +83,21 @@ vaddr translate(vmemCtxT, vaddr from);
  * @return true Success
  * @return false Allocation failure
  */
-inline void set_context(vmemCtxT context)
+inline void set_context(VmemCtxT context)
 {
     asm volatile("mov %0, %%cr3" ::"r"(
         mask_entry(get_real_address((u64)context), x86::vmem::writeThrough)
     ));
 }
-void destroy_context(vmemCtxT context);
+void destroy_context(VmemCtxT context);
 
-inline vmemCtxT* get_context()
+inline VmemCtxT* get_context()
 {
-    vmemCtxT* ctx;
+    VmemCtxT* ctx;
     asm volatile("mov %%cr3,%0" : "=r"(ctx));
     return ctx;
 }
-inline void flush_single(void* addr)
+inline void flush_single(void const* addr)
 {
     asm volatile("invlpg (%0)" ::"r"(addr) : "memory");
 }
@@ -105,4 +105,86 @@ inline void flush_all()
 {
     asm volatile("movq %%cr3, %%rax;mov %%rax,%%cr3" ::: "rax", "memory");
 }
+
+enum class PageSize : usize
+{
+    size4K = 0x1000,
+    size2M = 0x200000,
+    size1G = 0x40000000,
+};
+
+struct UnmapResult
+{
+    paddr phys;
+    usize size;
+};
+
+class PageCursor
+{
+public:
+    PageCursor(VmemCtxT ctx, vaddr start, usize len);
+
+    vaddr virt() const
+    {
+        return cur_;
+    }
+    usize remaining() const
+    {
+        return cur_ < end_ ? end_ - cur_ : 0;
+    }
+    bool done() const
+    {
+        return cur_ >= end_;
+    }
+
+    // Advances to the next mapped leaf entry within [start, end),
+    // skipping unmapped holes at the highest possible level
+    bool seek_next_mapped();
+
+    // Unmaps the leaf entry at cur_, invalidates TLB, and advances cur_
+    UnmapResult unmap_current();
+
+    // Unmaps everything in [start, start + len).
+    usize unmap_range(
+        glox::function_ref<void(vaddr, paddr, usize)> on_unmap = { }
+    );
+
+    // Maps a single page of `page_size` (4K, 2M, or 1G) at cur_ -> phys,
+    // allocating intermediate tables as needed, and advances cur_
+    bool map_current(
+        paddr phys,
+        vpage_flags flags = DEF_FLAGS,
+        PageSize page_size = PageSize::size4K
+    );
+
+    // Maps a contiguous physical range [phys_start, phys_start + len) to
+    // [start, start + len). Automatically promotes to 1GiB / 2MiB huge pages
+    // when virtual, physical, and remaining sizes are aligned (unless
+    // `allow_huge` is false)
+    bool map_range(
+        paddr phys_start,
+        vpage_flags flags = DEF_FLAGS,
+        bool allow_huge = true
+    );
+
+private:
+    // Walks down from PML4 to `target_lvl` (1 for 4K, 2 for 2M, 3 for 1G),
+    // allocating missing intermediate tables. Returns false on OOM or huge-page
+    // collision
+    bool ensure_path(usize target_lvl, vpage_flags intermediate_flags);
+
+    // Advance `cur_` by `step` and invalidate cached table pointers for any
+    // crossed boundaries
+    void advance(usize step);
+
+    vaddr cur_;
+    vaddr end_;
+    usize leaf_lvl_ = 0;
+
+    x86::vmem::PageTable<4>* pml4_ = nullptr;
+    x86::vmem::PageTable<3>* pdpt_ = nullptr;
+    x86::vmem::PageTable<2>* pd_ = nullptr;
+    x86::vmem::PageTable<1>* pt_ = nullptr;
+};
+
 } // namespace arch::vmem

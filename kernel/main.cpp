@@ -46,11 +46,11 @@ inline void map_region(
 
     while (from < to) {
         if (to - from > 0x200'000 and isalign(from, 0x200'000)) {
-            kAddrSpace.early_map_huge(from, start, pp, pc);
+            kAddrSpace.map_huge(from, start, pp, pc);
             from += 0x200'000;
             start += 0x200'000;
         } else {
-            kAddrSpace.early_map(from, start, pp, pc);
+            kAddrSpace.map(from, start, pp, pc);
             from += 0x1000;
             start += 0x1000;
         }
@@ -61,7 +61,7 @@ inline void map_kernel()
     size_t size = (kernelFileEnd - kernelFileBegin);
     gx::logln_debug("kernelPhysOffset: %", kernelPhysOffset);
     for (size_t i = 0; i < size; i += PAGE_SIZE) {
-        kAddrSpace.early_map(
+        kAddrSpace.map(
             (vaddr)kernelFileBegin + i,
             kernelPhysOffset + i,
             PagePrivileges::all,
