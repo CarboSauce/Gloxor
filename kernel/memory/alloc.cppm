@@ -6,14 +6,16 @@ import gloxor.system.logging;
 import gloxor.initgraph;
 
 export namespace gx {
-struct PolyAllocator
+struct poly_allocator
 {
-    constexpr PolyAllocator()
+    constexpr poly_allocator()
         : alloc_()
         , dealloc_()
     {
     }
+    // NOLINTNEXTLINE
     glox::function_ref<void*(size_t, size_t)> alloc_;
+    // NOLINTNEXTLINE
     glox::function_ref<void(void*, size_t)> dealloc_;
 
     void* alloc(size_t s, size_t a)
@@ -35,14 +37,16 @@ struct PolyAllocator
     }
 };
 
-struct PolyPageAllocator
+struct poly_page_allocator
 {
-    constexpr PolyPageAllocator()
+    constexpr poly_page_allocator()
         : alloc_()
         , dealloc_()
     {
     }
+    // NOLINTNEXTLINE
     glox::function_ref<void*(size_t)> alloc_;
+    // NOLINTNEXTLINE
     glox::function_ref<void(void*, size_t)> dealloc_;
 
     void* alloc(size_t s)
@@ -64,13 +68,13 @@ struct PolyPageAllocator
     }
 };
 
-constinit PolyAllocator kPollyAlloc = { };
-constinit PolyPageAllocator kPollyPageAlloc = { };
+constinit poly_allocator k_polly_alloc = { };
+constinit poly_page_allocator k_polly_page_alloc = { };
 
 glox::initgraph::stage* kheap_stage()
 {
     static glox::initgraph::stage st {
-        &gx::preSchedInit,
+        &gx::pre_sched_init,
         "kheap.init",
     };
     return &st;
@@ -80,18 +84,18 @@ void* memalloc(size_t size, size_t alignment = alignof(std::max_align_t));
 void memdealloc(void* ptr, size_t size);
 void memdealloc(void* ptr);
 
-struct EarlyPmmAllocator
+struct early_pmm_allocator
 {
     [[nodiscard]] static void* alloc(size_t s)
     {
         if (s == 0) {
             return nullptr;
         }
-        return gx::page_alloc(s / pmmChunkSize + 1);
+        return gx::page_alloc(s / PMM_CHUNK_SIZE + 1);
     }
     static void dealloc(void* p, size_t s)
     {
-        gx::page_dealloc(p, s / pmmChunkSize + 1);
+        gx::page_dealloc(p, s / PMM_CHUNK_SIZE + 1);
     }
 };
 

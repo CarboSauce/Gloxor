@@ -17,7 +17,7 @@ void init_cpu();
 extern "C++" void init_smp();
 void init_cpu_ap(u32 index);
 
-struct CpuInfo
+struct cpu_info
 {
     u64 bspLapic;
     void* payload;
@@ -30,15 +30,15 @@ struct CpuInfo
     }
 }
 
-enum class FeatureBit
+enum class feature_bit
 {
-    avx,
-    xsave,
+    AVX,
+    XSAVE,
 };
-constexpr FeatureBit operator|(FeatureBit l, FeatureBit r)
+constexpr feature_bit operator|(feature_bit l, feature_bit r)
 {
-    return FeatureBit(static_cast<u64>(l) | static_cast<u64>(r));
+    return feature_bit(static_cast<u64>(l) | static_cast<u64>(r));
 }
 
-bool is_feature_supported(FeatureBit);
+bool is_feature_supported(feature_bit);
 } // namespace arch

@@ -19,7 +19,7 @@ using namespace arch;
 using namespace gx;
 using namespace arch::vmem;
 
-DEFINE_PERCPU PerCpu<glox::array<Gdt, 3>> code_data = {
+DEFINE_PERCPU PerCpu<glox::array<gdt, 3>> code_data = {
     .val = { .data {
         { },
         {
@@ -41,11 +41,11 @@ DEFINE_PERCPU PerCpu<glox::array<Gdt, 3>> code_data = {
     } },
 };
 
-glox::array<Idt, 256> idt_list { };
-DEFINE_PERCPU PerCpu<u64> cpuFeatures;
+glox::array<idt, 256> idt_list { };
+DEFINE_PERCPU PerCpu<u64> cpu_features;
 
 extern "C" void int_handle(
-    arch::InterruptRegs* regs,
+    arch::interrupt_regs* regs,
     u64 intNumber,
     u64 errorCode
 )
@@ -88,7 +88,7 @@ extern "C" void int_handle(
 
     case 14: // Page fault
     {
-        void* errorAddress = (void*)read_cr2();
+        void* error_address = (void*)x86::read_cr2();
 
         gx::log_fatal(
             "Page Fault!\r\n"
@@ -96,11 +96,11 @@ extern "C" void int_handle(
             "Address = %\r\n"
             "Error code = %\r\n",
             (void*)regs->rip,
-            errorAddress,
+            error_address,
             errorCode
         );
 
-        if ((uintptr_t)errorAddress < 0x1000) {
+        if ((uintptr_t)error_address < 0x1000) {
             gx::log_fatal("Null pointer access!\r\n");
         }
 
@@ -133,15 +133,15 @@ inline void init_cpu_extensions();
 
 namespace arch {
 
-bool is_feature_supported(FeatureBit features)
+bool is_feature_supported(feature_bit features)
 {
-    return *cpuFeatures & static_cast<u64>(features);
+    return *cpu_features & static_cast<u64>(features);
 }
 
 inline bool setup_pat()
 {
-    auto info = cpuid(1);
-    if (!(info.edx & (1 << 16)))
+    auto info = x86::cpuid(1);
+    if (not(info.edx & (1 << 16)))
         return false;
     // WC UC WT WB the CPU default
     gx::log_debug("Current ia32PAT is: %\r\n", (void*)rdmsr(msr::IA32_PAT));
@@ -154,25 +154,25 @@ inline bool setup_pat()
 void init_cpu_ap(u32 index)
 {
     auto s = arch::percpu_area_size();
-    auto buf = gx::machineInfo.cpuInfo.perCpuVars[index];
+    auto buf = gx::machine_info.cpu_info.per_cpu_vars[index];
     init_percpu(buf, s);
     init_gdt();
     init_idt();
     init_cpu_extensions();
     setup_pat();
-    kAddrSpace.make_current();
+    k_addr_space.make_current();
     gx::init_sched();
 }
 void init_cpu()
 {
     auto s = arch::percpu_area_size();
-    auto const coreCount = gx::machineInfo.cpuInfo.count;
-    auto const buf = (void**)gx::boot_alloc(sizeof(void*) * coreCount);
-    gx::machineInfo.cpuInfo.perCpuVars = { buf, coreCount };
-    for (auto i = 0uz; i != coreCount; ++i) {
-        gx::machineInfo.cpuInfo.perCpuVars[i] = gx::boot_alloc(s);
+    auto const core_count = gx::machine_info.cpu_info.count;
+    auto const buf = (void**)gx::boot_alloc(sizeof(void*) * core_count);
+    gx::machine_info.cpu_info.per_cpu_vars = { buf, core_count };
+    for (auto i = 0uz; i != core_count; ++i) {
+        gx::machine_info.cpu_info.per_cpu_vars[i] = gx::boot_alloc(s);
     }
-    arch::init_percpu(gx::machineInfo.cpuInfo.perCpuVars[0], s);
+    arch::init_percpu(gx::machine_info.cpu_info.per_cpu_vars[0], s);
     init_gdt();
     register_idt();
     init_idt();
@@ -180,7 +180,7 @@ void init_cpu()
     if (setup_pat())
         gx::log_debug("PAT supported on boot cpu\r\n");
 
-    gx::log_debug("Cpu features: %\r\n", (int)*cpuFeatures);
+    gx::log_debug("Cpu features: %\r\n", (int)*cpu_features);
 }
 
 } // namespace arch
@@ -189,74 +189,73 @@ inline void init_gdt()
 {
     stop_irq();
 
-    GdtPointer gdt_ptr = { sizeof(code_data) - 1, code_data->data };
+    gdt_pointer gdt_ptr = { sizeof(code_data) - 1, code_data->data };
 
     load_gdt(gdt_ptr);
     // Perform long jump after loading gdt to flush instruction cache
     // x86_64 doesnt support immediate long jump, so we have to do "magic"
     // Its really ugly but tldr; it loads long pointer on stack and iretqs
-    asm volatile(
-        "pushq %%rbp\r\n"
-        "movq %%rsp, %%rbp\r\n"
-        "push %0\r\n"
-        "pushq %%rbp\r\n"
-        "pushfq\r\n"
-        "push %1\r\n"
+    asm volatile("pushq %%rbp\r\n"
+                 "movq %%rsp, %%rbp\r\n"
+                 "push %0\r\n"
+                 "pushq %%rbp\r\n"
+                 "pushfq\r\n"
+                 "push %1\r\n"
 #if (__PIE__ > 0) || (__PIC__ > 0)
-        "leaq 1f(%%rip), %%rax\r\n" // 0x3 is the size of pushq and iretq
-        "pushq %%rax\r\n"
+                 "leaq 1f(%%rip), %%rax\r\n" // 0x3 is the size of pushq and
+                                             // iretq
+                 "pushq %%rax\r\n"
 #else
-        "pushq $1f\r\n"
+                 "pushq $1f\r\n"
 #endif
-        "iretq\r\n"
-        "1:\r\n"
-        "pop %%rbp\r\n"
-        "mov %0,%%ds; mov %0,%%es; mov %0,%%ss;"
+                 "iretq\r\n"
+                 "1:\r\n"
+                 "pop %%rbp\r\n"
+                 "mov %0,%%ds; mov %0,%%es; mov %0,%%ss;"
         :
         : "r"((uint64_t)(0x10) /* ds */), "r"((uint64_t)0x8 /* cs */)
-        : "memory", "%rax"
-    );
+        : "memory", "%rax");
 }
 
-extern "C" u64 intVector[256];
+extern "C" u64 int_vector[256];
 inline void register_idt()
 {
     for (u64 i = 0; i < 256; ++i) {
-        idt_list[i].register_handler(intVector[i], 0x8, 0, IDT_INTERRUPTGATE);
+        idt_list[i].register_handler(int_vector[i], 0x8, 0, IDT_INTERRUPTGATE);
     }
 }
 inline void init_idt()
 {
-    IdtPointer idtPtr = { sizeof(idt_list) - 1, idt_list.data };
-    load_idt(idtPtr);
+    idt_pointer idt_ptr = { sizeof(idt_list) - 1, idt_list.data };
+    load_idt(idt_ptr);
 }
 
 inline void init_cpu_extensions()
 {
     u32 eax, ebx, ecx, edx;
     __cpuid(0x1, eax, ebx, ecx, edx);
-    bool isOSXsaveEnabled = 0;
+    bool is_os_xsave_enabled = 0;
     if (edx & (1 << 25)) {
         u64 control;
-        control = read_cr0();
+        control = x86::read_cr0();
         control &= ~(1 << 2);
         control |= 1 << 1;
-        write_cr0(control);
-        control = read_cr4();
+        x86::write_cr0(control);
+        control = x86::read_cr4();
         control |= (1 << 9 | 1 << 10);
-        *cpuFeatures = *cpuFeatures | 1;
+        *cpu_features = *cpu_features | 1;
         if (ecx & (1 << 26)) {
             control |= 1 << 18;
-            isOSXsaveEnabled = true;
+            is_os_xsave_enabled = true;
         }
-        write_cr4(control);
+        x86::write_cr4(control);
     }
 
-    if ((ecx & (1 << 28)) && isOSXsaveEnabled) {
-        auto reg = xgetbv(0);
+    if ((ecx & (1 << 28)) and is_os_xsave_enabled) {
+        auto reg = x86::xgetbv(0);
         reg.eax |= 7;
-        xsetbv(0, reg.edx, reg.eax);
-        *cpuFeatures = *cpuFeatures | (1 << 1);
+        x86::xsetbv(0, reg.edx, reg.eax);
+        *cpu_features = *cpu_features | (1 << 1);
     }
 }
 

@@ -4,7 +4,7 @@ import gloxor.system.logging;
 export import glox;
 
 export namespace gx {
-struct DefaultPolicy
+struct default_policy
 {
     void on_realize_node(glox::initgraph::node* n)
     {
@@ -32,10 +32,10 @@ struct DefaultPolicy
     void post_activate(glox::initgraph::node*) { }
 };
 
-static_assert(glox::initgraph::engine_policy<DefaultPolicy>);
+static_assert(glox::initgraph::engine_policy<default_policy>);
 
-constinit inline glox::initgraph::engine<DefaultPolicy> postCpuInit { };
-constinit inline glox::initgraph::engine<DefaultPolicy> preCpuInit { };
-constinit inline glox::initgraph::engine<DefaultPolicy> preSchedInit { };
-constinit inline glox::initgraph::engine<DefaultPolicy> postSchedInit { };
+constinit inline glox::initgraph::engine<default_policy> post_cpu_init { };
+constinit inline glox::initgraph::engine<default_policy> pre_cpu_init { };
+constinit inline glox::initgraph::engine<default_policy> pre_sched_init { };
+constinit inline glox::initgraph::engine<default_policy> post_sched_init { };
 } // namespace gx

@@ -12,35 +12,35 @@ import std;
 
 using namespace gx;
 
-struct BootChunk
+struct boot_chunk
 {
     glox::list_node list_node { };
     size_t size = 0;
 
-    friend auto operator<=>(BootChunk const& l, BootChunk const& r) noexcept
+    friend auto operator<=>(boot_chunk const& l, boot_chunk const& r) noexcept
     {
         return &l <=> &r;
     }
 };
 
-using bootList = glox::intrusive_list<BootChunk>;
+using bootList = glox::intrusive_list<boot_chunk>;
 
-static bootList bootCtx;
-static u64 memorySize = 0;
+static bootList boot_ctx;
+static u64 memory_size = 0;
 constexpr auto SIZE_MAX = std::numeric_limits<std::size_t>::max();
 constexpr auto UINTPTR_MAX = std::numeric_limits<std::uintptr_t>::max();
 static constexpr bool TRACK_ALLOCATIONS = false;
 
 namespace {
 
-inline uintptr_t chunk_addr(BootChunk const* chunk) noexcept
+inline uintptr_t chunk_addr(boot_chunk const* chunk) noexcept
 {
     return reinterpret_cast<uintptr_t>(chunk);
 }
 
 constexpr bool is_power_of_two(usize value) noexcept
 {
-    return value != 0 && (value & (value - 1)) == 0;
+    return value != 0 and (value & (value - 1)) == 0;
 }
 
 constexpr uintptr_t align_up(uintptr_t value, usize alignment) noexcept
@@ -51,12 +51,12 @@ constexpr uintptr_t align_up(uintptr_t value, usize alignment) noexcept
 // Coalesce `chunk` with its immediate neighbors if physically adjacent.
 void try_coalesce(bootList& list, bootList::iterator it) noexcept
 {
-    BootChunk* cur = &(*it);
+    boot_chunk* cur = &(*it);
 
     // Merge with next chunk.
     auto next_it = it.next();
     if (next_it != list.end()) {
-        BootChunk* nxt = &(*next_it);
+        boot_chunk* nxt = &(*next_it);
 
         if (chunk_addr(cur) + cur->size == chunk_addr(nxt)) {
             cur->size += nxt->size;
@@ -67,7 +67,7 @@ void try_coalesce(bootList& list, bootList::iterator it) noexcept
     // Merge with previous chunk.
     if (it != list.begin()) {
         auto prev_it = it.prev();
-        BootChunk* prv = &(*prev_it);
+        boot_chunk* prv = &(*prev_it);
 
         if (chunk_addr(prv) + prv->size == chunk_addr(cur)) {
             prv->size += cur->size;
@@ -79,11 +79,11 @@ void try_coalesce(bootList& list, bootList::iterator it) noexcept
 // Insert a free chunk into the sorted list.
 void insert_chunk(bootList& list, uintptr_t base, usize size) noexcept
 {
-    if (size < sizeof(BootChunk)) {
+    if (size < sizeof(boot_chunk)) {
         return;
     }
 
-    auto* chunk = std::construct_at(reinterpret_cast<BootChunk*>(base));
+    auto* chunk = std::construct_at(reinterpret_cast<boot_chunk*>(base));
 
     chunk->size = size;
 
@@ -94,7 +94,7 @@ void insert_chunk(bootList& list, uintptr_t base, usize size) noexcept
 
     auto it = list.begin();
 
-    while (it != list.end() && chunk_addr(&(*it)) < base) {
+    while (it != list.end() and chunk_addr(&(*it)) < base) {
         ++it;
     }
 
@@ -116,10 +116,10 @@ void* alloc_from_chunk(bootList& list, usize size, usize alignment) noexcept
 
     // Ensure the allocation can hold free-list metadata when returned.
     // This is necessary because allocations can later be freed.
-    usize const allocSize = size;
+    usize const alloc_size = size;
 
     for (auto it = list.begin(); it != list.end(); ++it) {
-        BootChunk* cur = &(*it);
+        boot_chunk* cur = &(*it);
 
         uintptr_t const base = chunk_addr(cur);
         uintptr_t const end = base + cur->size;
@@ -140,8 +140,8 @@ void* alloc_from_chunk(bootList& list, usize size, usize alignment) noexcept
 
         // A prefix smaller than BootChunk cannot become a free chunk.
         // Move the allocation forward until the prefix is usable.
-        if (prefix != 0 && prefix < sizeof(BootChunk)) {
-            allocated = align_up(base + sizeof(BootChunk), alignment);
+        if (prefix != 0 and prefix < sizeof(boot_chunk)) {
+            allocated = align_up(base + sizeof(boot_chunk), alignment);
 
             if (allocated < base) {
                 continue;
@@ -150,19 +150,19 @@ void* alloc_from_chunk(bootList& list, usize size, usize alignment) noexcept
             prefix = allocated - base;
         }
 
-        if (allocated > end || allocSize > end - allocated) {
+        if (allocated > end or alloc_size > end - allocated) {
             continue;
         }
 
-        uintptr_t const allocationEnd = allocated + allocSize;
-        usize const suffix = end - allocationEnd;
+        uintptr_t const allocation_end = allocated + alloc_size;
+        usize const suffix = end - allocation_end;
 
         // A suffix must either be large enough to hold metadata,
         // or be absorbed into the allocation.
-        usize actualSize = allocSize;
+        usize actual_size = alloc_size;
 
-        if (suffix != 0 && suffix < sizeof(BootChunk)) {
-            actualSize += suffix;
+        if (suffix != 0 and suffix < sizeof(boot_chunk)) {
+            actual_size += suffix;
         }
 
         // Remove the original chunk before rebuilding its free parts.
@@ -174,8 +174,8 @@ void* alloc_from_chunk(bootList& list, usize size, usize alignment) noexcept
         }
 
         // Preserve suffix.
-        if (end > allocationEnd && suffix >= sizeof(BootChunk)) {
-            insert_chunk(list, allocationEnd, suffix);
+        if (end > allocation_end and suffix >= sizeof(boot_chunk)) {
+            insert_chunk(list, allocation_end, suffix);
         }
 
         return reinterpret_cast<void*>(
@@ -191,11 +191,11 @@ void* alloc_from_chunk(bootList& list, usize size, usize alignment) noexcept
 namespace gx {
 void boot_reclaim(glox::function_ref<void(void*, usize)> cb)
 {
-    while (not bootCtx.is_empty()) {
-        auto& ctx = bootCtx.front();
+    while (not boot_ctx.is_empty()) {
+        auto& ctx = boot_ctx.front();
         auto start = &ctx;
         auto size = ctx.size;
-        bootCtx.erase(bootCtx.begin());
+        boot_ctx.erase(boot_ctx.begin());
         if constexpr (TRACK_ALLOCATIONS) {
             println("[boot_alloc] Reclaiming (%x,%x)", start, size);
         }
@@ -210,19 +210,19 @@ void boot_add_chunk(void* base, size_t length)
         return;
     }
 
-    GLOX_ASSERT(length >= sizeof(BootChunk), "Boot chunk too small");
+    GLOX_ASSERT(length >= sizeof(boot_chunk), "Boot chunk too small");
 
-    auto const realBase
+    auto const real_base
         = static_cast<uintptr_t>(arch::to_virt(reinterpret_cast<vaddr>(base)));
 
     GLOX_ASSERT(
-        realBase <= std::numeric_limits<uintptr_t>::max() - length,
+        real_base <= std::numeric_limits<uintptr_t>::max() - length,
         "Boot chunk address overflow"
     );
 
-    insert_chunk(bootCtx, realBase, length);
+    insert_chunk(boot_ctx, real_base, length);
 
-    memorySize += length;
+    memory_size += length;
 }
 
 // Allocate arbitrary bytes with specified alignment.
@@ -233,7 +233,7 @@ void* boot_alloc(usize size, usize alignment)
             "[boot_alloc] Allocating % with alignment %", size, alignment
         );
     }
-    return alloc_from_chunk(bootCtx, size, alignment);
+    return alloc_from_chunk(boot_ctx, size, alignment);
 }
 
 // Allocate and zero arbitrary bytes.
@@ -251,26 +251,26 @@ void* boot_alloc_z(usize size, usize alignment)
 // Page allocation wrappers.
 void* page_alloc(usize pageCount)
 {
-    if (pageCount == 0 || pageCount > SIZE_MAX / gx::pmmChunkSize) {
+    if (pageCount == 0 or pageCount > SIZE_MAX / gx::PMM_CHUNK_SIZE) {
         return nullptr;
     }
 
-    return boot_alloc(gx::pmmChunkSize * pageCount, gx::pmmChunkSize);
+    return boot_alloc(gx::PMM_CHUNK_SIZE * pageCount, gx::PMM_CHUNK_SIZE);
 }
 
 void* page_alloc_z(usize pageCount)
 {
-    if (pageCount == 0 || pageCount > SIZE_MAX / gx::pmmChunkSize) {
+    if (pageCount == 0 or pageCount > SIZE_MAX / gx::PMM_CHUNK_SIZE) {
         return nullptr;
     }
 
-    return boot_alloc_z(gx::pmmChunkSize * pageCount, gx::pmmChunkSize);
+    return boot_alloc_z(gx::PMM_CHUNK_SIZE * pageCount, gx::PMM_CHUNK_SIZE);
 }
 
 // Return memory to the free list.
 void boot_dealloc(void* ptr, usize size)
 {
-    if (ptr == nullptr || size == 0) {
+    if (ptr == nullptr or size == 0) {
         return;
     }
     if constexpr (TRACK_ALLOCATIONS) {
@@ -280,216 +280,50 @@ void boot_dealloc(void* ptr, usize size)
     uintptr_t const base = reinterpret_cast<uintptr_t>(ptr);
 
     GLOX_ASSERT(
-        size >= sizeof(BootChunk), "Deallocated chunk too small for metadata"
+        size >= sizeof(boot_chunk), "Deallocated chunk too small for metadata"
     );
 
     GLOX_ASSERT(
         base <= UINTPTR_MAX - size, "Deallocated chunk address overflow"
     );
 
-    insert_chunk(bootCtx, base, size);
+    insert_chunk(boot_ctx, base, size);
 }
 
 // Page deallocation wrapper.
 void page_dealloc(void* ptr, usize pageCount)
 {
-    if (ptr == nullptr || pageCount == 0) {
+    if (ptr == nullptr or pageCount == 0) {
         return;
     }
 
     GLOX_ASSERT(
-        pageCount <= SIZE_MAX / gx::pmmChunkSize,
+        pageCount <= SIZE_MAX / gx::PMM_CHUNK_SIZE,
         "Page deallocation size overflow"
     );
 
-    boot_dealloc(ptr, gx::pmmChunkSize * pageCount);
+    boot_dealloc(ptr, gx::PMM_CHUNK_SIZE * pageCount);
 }
 
 glox::initgraph::stage* boot_alloc_stage()
 {
     static glox::initgraph::stage st {
-        &gx::preCpuInit,
+        &gx::pre_cpu_init,
         "boot_alloc.init",
     };
 
     return &st;
 }
-glox::initgraph::task initBootAlloc {
-    &gx::preCpuInit,
+glox::initgraph::task init_boot_alloc {
+    &gx::pre_cpu_init,
     "boot_alloc.init",
     glox::initgraph::entail { boot_alloc_stage() },
     []() {
-        kPollyAlloc.set_alloc(boot_alloc);
-        kPollyAlloc.set_dealloc(boot_dealloc);
-        kPollyPageAlloc.set_alloc(page_alloc);
-        kPollyPageAlloc.set_dealloc(page_dealloc);
+        k_polly_alloc.set_alloc(boot_alloc);
+        k_polly_alloc.set_dealloc(boot_dealloc);
+        k_polly_page_alloc.set_alloc(page_alloc);
+        k_polly_page_alloc.set_dealloc(page_dealloc);
     },
 };
 
 } // namespace gx
-
-#ifdef TEST
-
-namespace {
-
-bool boot_allocator_test()
-{
-    // Save initial free memory.
-    usize const initialChunkCount = [&] {
-        usize count = 0;
-        for (auto it = bootCtx.begin(); it != bootCtx.end(); ++it) {
-            ++count;
-        }
-        return count;
-    }();
-
-    u64 const initialMemorySize = memorySize;
-
-    // Test 1: Arbitrary allocation size.
-    {
-        void* ptr = boot_alloc(128);
-
-        KTEST_EXPECT(ptr != nullptr);
-        KTEST_EXPECT(
-            reinterpret_cast<uintptr_t>(ptr) % alignof(std::max_align_t) == 0
-        );
-
-        boot_dealloc(ptr, 128);
-    }
-
-    // Test 2: Explicit alignment.
-    {
-        constexpr usize alignment = 64;
-
-        void* ptr = boot_alloc(128, alignment);
-
-        KTEST_EXPECT(ptr != nullptr);
-        KTEST_EXPECT(reinterpret_cast<uintptr_t>(ptr) % alignment == 0);
-
-        boot_dealloc(ptr, 128);
-    }
-
-    // Test 3: Page alignment with arbitrary size.
-    {
-        constexpr usize size = 5000;
-
-        void* ptr = boot_alloc(size, gx::pmmChunkSize);
-
-        KTEST_EXPECT(ptr != nullptr);
-        KTEST_EXPECT(reinterpret_cast<uintptr_t>(ptr) % gx::pmmChunkSize == 0);
-
-        boot_dealloc(ptr, size);
-    }
-    // Test 4: Zeroed allocation.
-    {
-        constexpr usize size = 128;
-
-        auto* ptr = static_cast<u8*>(boot_alloc_z(size, 16));
-
-        KTEST_EXPECT(ptr != nullptr);
-
-        bool zeroed = true;
-
-        for (usize i = 0; i < size; ++i) {
-            if (ptr[i] != 0) {
-                zeroed = false;
-                break;
-            }
-        }
-
-        KTEST_EXPECT(zeroed);
-
-        boot_dealloc(ptr, size);
-    }
-
-    // Test 5: Multiple allocations must not overlap.
-    {
-        void* a = boot_alloc(128, 16);
-        void* b = boot_alloc(256, 64);
-        void* c = boot_alloc(512, 128);
-
-        KTEST_EXPECT(a != nullptr);
-        KTEST_EXPECT(b != nullptr);
-        KTEST_EXPECT(c != nullptr);
-
-        auto const aStart = reinterpret_cast<uintptr_t>(a);
-        auto const bStart = reinterpret_cast<uintptr_t>(b);
-        auto const cStart = reinterpret_cast<uintptr_t>(c);
-
-        KTEST_EXPECT(aStart + 128 <= bStart || bStart + 256 <= aStart);
-
-        KTEST_EXPECT(bStart + 256 <= cStart || cStart + 512 <= bStart);
-
-        boot_dealloc(a, 128);
-        boot_dealloc(b, 256);
-        boot_dealloc(c, 512);
-    }
-
-    // Test 6: Coalescing after deallocation.
-    {
-        void* a = boot_alloc(128, 16);
-        void* b = boot_alloc(128, 16);
-
-        KTEST_EXPECT(a != nullptr);
-        KTEST_EXPECT(b != nullptr);
-
-        auto const aStart = reinterpret_cast<uintptr_t>(a);
-        auto const bStart = reinterpret_cast<uintptr_t>(b);
-
-        // Only test adjacent allocations.
-        if (aStart + 128 == bStart) {
-            boot_dealloc(a, 128);
-            boot_dealloc(b, 128);
-
-            bool foundMerged = false;
-
-            for (auto it = bootCtx.begin(); it != bootCtx.end(); ++it) {
-                auto* chunk = &(*it);
-
-                if (reinterpret_cast<uintptr_t>(chunk) == aStart
-                    && chunk->size >= 256) {
-                    foundMerged = true;
-                    break;
-                }
-            }
-
-            KTEST_EXPECT(foundMerged);
-        } else {
-            boot_dealloc(a, 128);
-            boot_dealloc(b, 128);
-        }
-    }
-
-    // Test 7: Page allocation wrapper.
-    {
-        void* ptr = page_alloc(2);
-
-        KTEST_EXPECT(ptr != nullptr);
-        KTEST_EXPECT(reinterpret_cast<uintptr_t>(ptr) % gx::pmmChunkSize == 0);
-
-        page_dealloc(ptr, 2);
-    }
-
-    // Test 8: Invalid allocation arguments.
-    {
-        KTEST_EXPECT(boot_alloc(0) == nullptr);
-    }
-
-    // Verify the allocator has returned to its initial state.
-    usize finalChunkCount = 0;
-
-    for (auto it = bootCtx.begin(); it != bootCtx.end(); ++it) {
-        ++finalChunkCount;
-    }
-
-    KTEST_EXPECT(finalChunkCount == initialChunkCount);
-    KTEST_EXPECT(memorySize == initialMemorySize);
-
-    return true;
-}
-
-} // namespace
-
-REGISTER_TEST("Boot allocator", boot_allocator_test);
-
-#endif

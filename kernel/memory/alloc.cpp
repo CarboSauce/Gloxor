@@ -90,15 +90,15 @@ namespace glox::custom {
             "New size must be greater than or equal to old size"
         );
 
-        auto newPtr = (void*)gx::memalloc(objsize * new_count);
-        if (newPtr == nullptr) {
+        auto new_ptr = (void*)gx::memalloc(objsize * new_count);
+        if (new_ptr == nullptr) {
             return { nullptr, 0 };
         }
 
-        glox::memcpy(newPtr, old_ptr, objsize * old_count);
+        glox::memcpy(new_ptr, old_ptr, objsize * old_count);
         glox::custom::dealloc(old_ptr, old_count, objsize, alignment);
 
-        return { newPtr, new_count };
+        return { new_ptr, new_count };
     }
 
     glox::alloc_handle<void> grow_zeroed(
@@ -114,20 +114,20 @@ namespace glox::custom {
             "New size must be greater than or equal to old size"
         );
 
-        auto newPtr = (void*)gx::memalloc(objsize * new_count);
-        if (newPtr == nullptr) {
+        auto new_ptr = (void*)gx::memalloc(objsize * new_count);
+        if (new_ptr == nullptr) {
             return { nullptr, 0 };
         }
 
-        glox::memcpy(newPtr, old_ptr, objsize * old_count);
+        glox::memcpy(new_ptr, old_ptr, objsize * old_count);
         glox::memset(
-            (u8*)newPtr + objsize * old_count,
+            (u8*)new_ptr + objsize * old_count,
             0,
             objsize * (new_count - old_count)
         );
         glox::custom::dealloc(old_ptr, old_count, objsize, alignment);
 
-        return { newPtr, new_count };
+        return { new_ptr, new_count };
     }
 
     glox::alloc_handle<void> shrink(
@@ -143,15 +143,15 @@ namespace glox::custom {
             "New size must be smaller than or equal to old size"
         );
 
-        auto newPtr = gx::memalloc(objsize * new_count);
-        if (newPtr == nullptr) {
+        auto new_ptr = gx::memalloc(objsize * new_count);
+        if (new_ptr == nullptr) {
             return { nullptr, 0 };
         }
 
-        glox::memcpy(newPtr, old_ptr, new_count);
+        glox::memcpy(new_ptr, old_ptr, new_count);
         glox::custom::dealloc(old_ptr, old_count, objsize, alignment);
 
-        return { newPtr, new_count };
+        return { new_ptr, new_count };
     }
     glox::alloc_handle<void> grow_inplace(
         [[maybe_unused]] void* old_ptr,
@@ -181,16 +181,16 @@ namespace glox::custom {
 
 namespace gx {
 
-struct Palloc
+struct palloc
 {
     glox::alloc_handle<void> alloc(size_t s)
     {
-        return BuddyAllocator::alloc(s);
+        return buddy_allocator::alloc(s);
     }
 
     void dealloc(void* p, size_t s)
     {
-        return BuddyAllocator::dealloc(p, s);
+        return buddy_allocator::dealloc(p, s);
     }
 
     glox::alloc_handle<void> grow(void* p, size_t oldsize, size_t newsize)
@@ -209,7 +209,7 @@ static constexpr std::size_t GRANULARITY = 8;
 static constexpr std::size_t NUM_BUCKETS = glox::heap_detail::
     total_bucket_count<MAX_SMALL_SIZE, GRANULARITY, MAX_MEDIUM_SIZE>();
 
-struct ThreadRoutines
+struct thread_routines
 {
     size_t thread_id()
     {
@@ -226,9 +226,11 @@ struct ThreadRoutines
         tcache { };
 };
 
-struct Policy
+struct policy
 {
+    // NOLINTNEXTLINE
     static constexpr bool enabled = true;
+    // NOLINTNEXTLINE
     static constexpr bool deep = false;
     static void fail()
     {
@@ -237,61 +239,61 @@ struct Policy
 };
 
 using global_heap_alloc = glox::kheap_allocator<
-    Palloc,
-    PfndbAccessor,
-    ThreadRoutines,
+    palloc,
+    pfndb_accessor,
+    thread_routines,
     glox::spinlock,
-    buddyAllocator.PAGE_SHIFT,
+    k_buddy_allocator.PAGE_SHIFT,
     MAX_SMALL_SIZE,
     GRANULARITY,
     MAX_MEDIUM_SIZE,
-    Policy
+    policy
 >;
 
-static global_heap_alloc globalHeap;
+static global_heap_alloc global_heap;
 
 static constexpr bool TRACK_MEMALLOC = true;
 
 void* memalloc(usize size, usize alignment)
 {
-    gx::IrqScopeLock _;
+    gx::irq_scope_lock _;
     if constexpr (TRACK_MEMALLOC) {
         gx::println(
             "[memalloc] Allocating size % with alignment %", size, alignment
         );
     }
-    return globalHeap.alloc(size, alignment).ptr;
+    return global_heap.alloc(size, alignment).ptr;
 }
 
 void memdealloc(void* ptr, usize size)
 {
-    gx::IrqScopeLock _;
+    gx::irq_scope_lock _;
     if constexpr (TRACK_MEMALLOC) {
         gx::println("[memalloc] Deallocating %x with size %", ptr, size);
     }
-    return globalHeap.dealloc(ptr, size);
+    return global_heap.dealloc(ptr, size);
 }
 
 void memdealloc(void* ptr)
 {
-    gx::IrqScopeLock _;
+    gx::irq_scope_lock _;
     if constexpr (TRACK_MEMALLOC) {
         gx::println("Deallocating %x ", ptr);
     }
-    return globalHeap.dealloc(ptr);
+    return global_heap.dealloc(ptr);
 }
 
-glox::initgraph::task initKheapAlloc {
-    &gx::preSchedInit,
+glox::initgraph::task init_kheap_alloc {
+    &gx::pre_sched_init,
     "boot_alloc.init",
     glox::initgraph::entail { kheap_stage() },
     []() {
-        kPollyAlloc.set_alloc(memalloc);
-        kPollyAlloc.set_dealloc(+[](void* p, size_t s) { memdealloc(p, s); });
-        kPollyPageAlloc.set_alloc(+[](size_t pc) {
+        k_polly_alloc.set_alloc(memalloc);
+        k_polly_alloc.set_dealloc(+[](void* p, size_t s) { memdealloc(p, s); });
+        k_polly_page_alloc.set_alloc(+[](size_t pc) {
             return buddy_alloc(arch::vmem::PAGE_SIZE * pc);
         });
-        kPollyPageAlloc.set_dealloc(+[](void* p, size_t pc) {
+        k_polly_page_alloc.set_dealloc(+[](void* p, size_t pc) {
             buddy_free(p, arch::vmem::PAGE_SIZE * pc);
         });
     },

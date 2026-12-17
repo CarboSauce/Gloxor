@@ -38,19 +38,19 @@ inline void map_region(
     vaddr from,
     vaddr to,
     vaddr start,
-    arch::vmem::PagePrivileges pp,
-    arch::vmem::PageCaching pc
+    arch::vmem::page_privileges pp,
+    arch::vmem::page_caching pc
 )
 {
     auto isalign = [](auto a, auto b) { return a % b == 0; };
 
     while (from < to) {
         if (to - from > 0x200'000 and isalign(from, 0x200'000)) {
-            kAddrSpace.map_huge(from, start, pp, pc);
+            k_addr_space.map_huge(from, start, pp, pc);
             from += 0x200'000;
             start += 0x200'000;
         } else {
-            kAddrSpace.map(from, start, pp, pc);
+            k_addr_space.map(from, start, pp, pc);
             from += 0x1000;
             start += 0x1000;
         }
@@ -59,30 +59,30 @@ inline void map_region(
 inline void map_kernel()
 {
     size_t size = (kernelFileEnd - kernelFileBegin);
-    gx::logln_debug("kernelPhysOffset: %", kernelPhysOffset);
+    gx::logln_debug("kernelPhysOffset: %", kernel_phys_offset);
     for (size_t i = 0; i < size; i += PAGE_SIZE) {
-        kAddrSpace.map(
+        k_addr_space.map(
             (vaddr)kernelFileBegin + i,
-            kernelPhysOffset + i,
-            PagePrivileges::all,
-            PageCaching::writeThrough
+            kernel_phys_offset + i,
+            page_privileges::ALL,
+            page_caching::WRITE_THROUGH
         );
     }
 }
 inline void identity_map()
 {
-    for (auto const& it : gx::machineInfo.mmapEntries) {
-        if (it.type == BootInfo::MemTypes::usable
-            or it.type == BootInfo::MemTypes::reclaimable
-            or it.type == BootInfo::MemTypes::kernel) {
+    for (auto const& it : gx::machine_info.mmap_entries) {
+        if (it.type == boot_info::mem_types::USABLE
+            or it.type == boot_info::mem_types::RECLAIMABLE
+            or it.type == boot_info::mem_types::KERNEL) {
             auto const from = it.base + PHYSICAL_MEM_BASE;
             auto const to = it.base;
             map_region(
                 from,
                 from + it.length,
                 to,
-                PagePrivileges::all,
-                PageCaching::writeThrough
+                page_privileges::ALL,
+                page_caching::WRITE_THROUGH
             );
         }
     }
@@ -90,15 +90,15 @@ inline void identity_map()
 
 void init_addr_space()
 {
-    gx::logln_debug("Remapping CR3 to %", &kAddrSpace);
+    gx::logln_debug("Remapping CR3 to %", &k_addr_space);
     identity_map();
     auto [fbeg, fend] = gx::term::get_used_memory_range();
     map_region(
         (vaddr)fbeg,
         (vaddr)fend,
         get_real_data_addr((vaddr)fbeg),
-        PagePrivileges::readWrite,
-        PageCaching::writeCombine
+        page_privileges::READ_WRITE,
+        page_caching::WRITE_COMBINE
     );
     map_kernel();
 }
@@ -106,9 +106,9 @@ void init_addr_space()
 extern "C" void gloxor_main()
 {
     call_global_ctors();
-    (void)gx::preCpuInit.run();
+    (void)gx::pre_cpu_init.run();
     arch::init_cpu();
-    for (auto const it : gx::machineInfo.mmapEntries) {
+    for (auto const it : gx::machine_info.mmap_entries) {
         gx::println(
             "[mmap entries] (%x - %x) %",
             it.base,
@@ -116,25 +116,25 @@ extern "C" void gloxor_main()
             gx::memtype_to_str(it.type)
         );
     }
-    (void)gx::postCpuInit.run();
-    gx::term::init_term(gx::machineInfo.fbInfoEntry);
+    (void)gx::post_cpu_init.run();
+    gx::term::init_term(gx::machine_info.fb_info_entry);
     init_addr_space();
-    kAddrSpace.make_current();
+    k_addr_space.make_current();
     init_pfndb();
     gx::init_buddy();
-    (void)gx::preSchedInit.run();
+    (void)gx::pre_sched_init.run();
     gx::init_sched();
     gx::println(
         "[cpu] per cpu vars % % %",
-        &gx::machineInfo,
-        gx::machineInfo.cpuInfo.perCpuVars.begin(),
-        gx::machineInfo.cpuInfo.perCpuVars.size()
+        &gx::machine_info,
+        gx::machine_info.cpu_info.per_cpu_vars.begin(),
+        gx::machine_info.cpu_info.per_cpu_vars.size()
     );
     arch::init_smp();
-    (void)gx::postSchedInit.run();
+    (void)gx::post_sched_init.run();
 
 #ifdef GLOXTESTING
-    gx::ktestContext.run();
+    gx::ktest_context.run();
 #endif
 
     gx::print("Initialization Completed.\r\n");

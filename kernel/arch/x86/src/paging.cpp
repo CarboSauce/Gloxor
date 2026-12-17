@@ -20,49 +20,49 @@ using namespace x86::vmem;
 using namespace gx;
 
 template <size_t I>
-glox::pair<PageTable<I - 1> const*, bool> translate_single_entry(
-    PageTable<I> const& ctx,
+glox::pair<page_table<I - 1> const*, bool> translate_single_entry(
+    page_table<I> const& ctx,
     vaddr from
 )
 {
     auto entry = ctx.entry(from);
-    if (not(entry.entry & present))
+    if (not(entry.entry & PRESENT))
         return { nullptr, true };
-    else if (entry.entry & granul)
-        return { (PageTable<I - 1> const*)entry.paddr(), true };
+    else if (entry.entry & GRANUL)
+        return { (page_table<I - 1> const*)entry.paddr(), true };
     return { entry.vaddr(), false };
 }
 
 namespace arch::vmem {
 inline bool alloc_page_if_needed(u64& entry, u64 mask)
 {
-    if (entry & present)
+    if (entry & PRESENT)
         return true;
-    auto* page = kPollyPageAlloc.alloc(1);
+    auto* page = k_polly_page_alloc.alloc(1);
     if (not page)
         return false;
 
-    glox::memset(page, 0, gx::pmmChunkSize);
+    glox::memset(page, 0, gx::PMM_CHUNK_SIZE);
     entry = mask_entry(get_real_address(reinterpret_cast<vaddr>(page)), mask);
     return true;
 }
 
 bool map_huge_page(VmemCtxT context, vaddr from, vaddr to, u64 mask)
 {
-    auto* ctx = (PageTable<4>*)context;
+    auto* ctx = (page_table<4>*)context;
     auto& e4 = ctx->entry(from);
     auto res = alloc_page_if_needed(e4.entry, mask);
     GLOX_ASSERT(res);
     auto& e3 = e4.vaddr()->entry(from);
     res = alloc_page_if_needed(e3.entry, mask);
     GLOX_ASSERT(res);
-    e3.vaddr()->entry(from).entry = mask_entry(to & ~0x100000, mask | granul);
+    e3.vaddr()->entry(from).entry = mask_entry(to & ~0x100000, mask | GRANUL);
     return true;
 }
 
 bool map(VmemCtxT context, vaddr from, vaddr to, u64 mask)
 {
-    auto* ctx = (PageTable<4>*)context;
+    auto* ctx = (page_table<4>*)context;
     auto& e4 = ctx->entry(from);
     auto res = alloc_page_if_needed(e4.entry, mask);
     GLOX_ASSERT(res);
@@ -82,34 +82,34 @@ bool unmap(VmemCtxT context, void const* whichVirtual)
         return false;
 
     auto from = reinterpret_cast<vaddr>(whichVirtual);
-    auto* ctx = reinterpret_cast<PageTable<4>*>(context);
+    auto* ctx = reinterpret_cast<page_table<4>*>(context);
 
     auto& e4 = ctx->entry(from);
-    if (not(e4.entry & present))
+    if (not(e4.entry & PRESENT))
         return false;
 
     auto& e3 = e4.vaddr()->entry(from);
-    if (not(e3.entry & present))
+    if (not(e3.entry & PRESENT))
         return false;
 
-    if (e3.entry & granul) {
+    if (e3.entry & GRANUL) {
         e3.entry = 0;
         arch::vmem::flush_single(whichVirtual);
         return true;
     }
 
     auto& e2 = e3.vaddr()->entry(from);
-    if (not(e2.entry & present))
+    if (not(e2.entry & PRESENT))
         return false;
 
-    if (e2.entry & granul) {
+    if (e2.entry & GRANUL) {
         e2.entry = 0;
         arch::vmem::flush_single(whichVirtual);
         return true;
     }
 
     auto& e1 = e2.vaddr()->entry(from);
-    if (not(e1.entry & present))
+    if (not(e1.entry & PRESENT))
         return false;
 
     e1.entry = 0;
@@ -119,7 +119,7 @@ bool unmap(VmemCtxT context, void const* whichVirtual)
 
 vaddr translate(VmemCtxT pt, vaddr from)
 {
-    auto* ctx = (PageTable<4> const*)pt;
+    auto* ctx = (page_table<4> const*)pt;
     auto e4 = translate_single_entry(*ctx, from);
     if (e4.second)
         return (vaddr)e4.first;
@@ -130,7 +130,7 @@ vaddr translate(VmemCtxT pt, vaddr from)
     if (e2.second)
         return (vaddr)e2.first;
     auto e1 = e2.first->entry(from);
-    if (not(e1.entry & present))
+    if (not(e1.entry & PRESENT))
         return 0;
     return e1.paddr();
 }
@@ -138,14 +138,14 @@ vaddr translate(VmemCtxT pt, vaddr from)
 namespace {
     inline bool alloc_table_if_needed(u64& entry, vpage_flags mask)
     {
-        if (entry & present)
+        if (entry & PRESENT)
             return true;
 
         auto* page = gx::page_alloc();
-        if (!page)
+        if (not page)
             return false;
 
-        glox::memset(page, 0, gx::pmmChunkSize);
+        glox::memset(page, 0, gx::PMM_CHUNK_SIZE);
         entry
             = mask_entry(get_real_address(reinterpret_cast<vaddr>(page)), mask);
         return true;
@@ -157,14 +157,14 @@ namespace {
     }
 } // namespace
 
-PageCursor::PageCursor(VmemCtxT ctx, vaddr start, usize len)
+page_cursor::page_cursor(VmemCtxT ctx, vaddr start, usize len)
     : cur_(start)
     , end_(start + len)
-    , pml4_(reinterpret_cast<PageTable<4>*>(ctx))
+    , pml4_(reinterpret_cast<page_table<4>*>(ctx))
 {
 }
 
-void PageCursor::advance(usize step)
+void page_cursor::advance(usize step)
 {
     vaddr prev = cur_;
     cur_ += step;
@@ -178,19 +178,19 @@ void PageCursor::advance(usize step)
     }
 
     // Invalidate cached lower-level tables if we crossed their index boundary
-    if ((prev ^ cur_) >> PageTable<4>::SHIFT) {
+    if ((prev ^ cur_) >> page_table<4>::SHIFT) {
         pdpt_ = nullptr;
         pd_ = nullptr;
         pt_ = nullptr;
-    } else if ((prev ^ cur_) >> PageTable<3>::SHIFT) {
+    } else if ((prev ^ cur_) >> page_table<3>::SHIFT) {
         pd_ = nullptr;
         pt_ = nullptr;
-    } else if ((prev ^ cur_) >> PageTable<2>::SHIFT) {
+    } else if ((prev ^ cur_) >> page_table<2>::SHIFT) {
         pt_ = nullptr;
     }
 }
 
-bool PageCursor::ensure_path(usize target_lvl, vpage_flags intermediate_flags)
+bool page_cursor::ensure_path(usize target_lvl, vpage_flags intermediate_flags)
 {
     if (not pml4_)
         return false;
@@ -206,7 +206,7 @@ bool PageCursor::ensure_path(usize target_lvl, vpage_flags intermediate_flags)
 
     if (not pd_) {
         auto& e3 = pdpt_->entry(cur_);
-        if ((e3.entry & present) and (e3.entry & granul))
+        if ((e3.entry & PRESENT) and (e3.entry & GRANUL))
             return false; // Already mapped as a 1GiB huge page
         if (not alloc_table_if_needed(e3.entry, intermediate_flags))
             return false;
@@ -217,7 +217,7 @@ bool PageCursor::ensure_path(usize target_lvl, vpage_flags intermediate_flags)
 
     if (not pt_) {
         auto& e2 = pd_->entry(cur_);
-        if ((e2.entry & present) and (e2.entry & granul))
+        if ((e2.entry & PRESENT) and (e2.entry & GRANUL))
             return false; // Already mapped as a 2MiB huge page
         if (not alloc_table_if_needed(e2.entry, intermediate_flags))
             return false;
@@ -226,31 +226,35 @@ bool PageCursor::ensure_path(usize target_lvl, vpage_flags intermediate_flags)
     return true;
 }
 
-bool PageCursor::map_current(paddr phys, vpage_flags flags, PageSize page_size)
+bool page_cursor::map_current(
+    paddr phys,
+    vpage_flags flags,
+    page_size page_size
+)
 {
     if (done() or not pml4_)
         return false;
 
-    vpage_flags interFlags = present | writable | (flags & user);
-    vpage_flags leafFlags = flags | present;
+    vpage_flags inter_flags = PRESENT | WRITABLE | (flags & USER);
+    vpage_flags leaf_flags = flags | PRESENT;
 
     switch (page_size) {
-    case PageSize::size1G: {
-        if (not ensure_path(3, interFlags))
+    case page_size::SIZE_1G: {
+        if (not ensure_path(3, inter_flags))
             return false;
-        pdpt_->entry(cur_).entry = mask_entry(phys, leafFlags | granul);
+        pdpt_->entry(cur_).entry = mask_entry(phys, leaf_flags | GRANUL);
         break;
     }
-    case PageSize::size2M: {
-        if (not ensure_path(2, interFlags))
+    case page_size::SIZE_2M: {
+        if (not ensure_path(2, inter_flags))
             return false;
-        pd_->entry(cur_).entry = mask_entry(phys, leafFlags | granul);
+        pd_->entry(cur_).entry = mask_entry(phys, leaf_flags | GRANUL);
         break;
     }
-    case PageSize::size4K: {
-        if (not ensure_path(1, interFlags))
+    case page_size::SIZE_4K: {
+        if (not ensure_path(1, inter_flags))
             return false;
-        pt_->entry(cur_).entry = mask_entry(phys, leafFlags);
+        pt_->entry(cur_).entry = mask_entry(phys, leaf_flags);
         break;
     }
     }
@@ -259,25 +263,29 @@ bool PageCursor::map_current(paddr phys, vpage_flags flags, PageSize page_size)
     return true;
 }
 
-bool PageCursor::map_range(paddr phys_start, vpage_flags flags, bool allow_huge)
+bool page_cursor::map_range(
+    paddr phys_start,
+    vpage_flags flags,
+    bool allow_huge
+)
 {
     paddr phys = phys_start;
 
     while (not done()) {
         usize rem = remaining();
-        PageSize step = PageSize::size4K;
+        page_size step = page_size::SIZE_4K;
 
         if (allow_huge) {
-            if (rem >= usize(PageSize::size1G)
-                and is_aligned(cur_, usize(PageSize::size1G))
-                and is_aligned(phys, usize(PageSize::size1G))) {
-                step = PageSize::size1G;
+            if (rem >= usize(page_size::SIZE_1G)
+                and is_aligned(cur_, usize(page_size::SIZE_1G))
+                and is_aligned(phys, usize(page_size::SIZE_1G))) {
+                step = page_size::SIZE_1G;
             } else if (
-                rem >= usize(PageSize::size2M)
-                and is_aligned(cur_, usize(PageSize::size2M))
-                and is_aligned(phys, usize(PageSize::size2M))
+                rem >= usize(page_size::SIZE_2M)
+                and is_aligned(cur_, usize(page_size::SIZE_2M))
+                and is_aligned(phys, usize(page_size::SIZE_2M))
             ) {
-                step = PageSize::size2M;
+                step = page_size::SIZE_2M;
             }
         }
 
@@ -290,7 +298,7 @@ bool PageCursor::map_range(paddr phys_start, vpage_flags flags, bool allow_huge)
     return true;
 }
 
-bool PageCursor::seek_next_mapped()
+bool page_cursor::seek_next_mapped()
 {
     if (not pml4_)
         return false;
@@ -298,8 +306,8 @@ bool PageCursor::seek_next_mapped()
     while (cur_ < end_) {
         if (not pdpt_) {
             auto& e4 = pml4_->entry(cur_);
-            if (not(e4.entry & present)) {
-                constexpr usize step = usize(1) << PageTable<4>::SHIFT;
+            if (not(e4.entry & PRESENT)) {
+                constexpr usize step = usize(1) << page_table<4>::SHIFT;
                 advance(step - (cur_ & (step - 1)));
                 continue;
             }
@@ -308,12 +316,12 @@ bool PageCursor::seek_next_mapped()
 
         if (not pd_) {
             auto& e3 = pdpt_->entry(cur_);
-            if (not(e3.entry & present)) {
-                constexpr usize step = usize(1) << PageTable<3>::SHIFT;
+            if (not(e3.entry & PRESENT)) {
+                constexpr usize step = usize(1) << page_table<3>::SHIFT;
                 advance(step - (cur_ & (step - 1)));
                 continue;
             }
-            if (e3.entry & granul) {
+            if (e3.entry & GRANUL) {
                 leaf_lvl_ = 3;
                 return true;
             }
@@ -322,12 +330,12 @@ bool PageCursor::seek_next_mapped()
 
         if (not pt_) {
             auto& e2 = pd_->entry(cur_);
-            if (not(e2.entry & present)) {
-                constexpr usize step = usize(1) << PageTable<2>::SHIFT;
+            if (not(e2.entry & PRESENT)) {
+                constexpr usize step = usize(1) << page_table<2>::SHIFT;
                 advance(step - (cur_ & (step - 1)));
                 continue;
             }
-            if (e2.entry & granul) {
+            if (e2.entry & GRANUL) {
                 leaf_lvl_ = 2;
                 return true;
             }
@@ -335,7 +343,7 @@ bool PageCursor::seek_next_mapped()
         }
 
         auto& e1 = pt_->entry(cur_);
-        if (not(e1.entry & present)) {
+        if (not(e1.entry & PRESENT)) {
             advance(PAGE_SIZE);
             continue;
         }
@@ -347,27 +355,27 @@ bool PageCursor::seek_next_mapped()
     return false;
 }
 
-UnmapResult PageCursor::unmap_current()
+unmap_result page_cursor::unmap_current()
 {
-    UnmapResult res { 0, 0 };
+    unmap_result res { 0, 0 };
     vaddr target = cur_;
 
     switch (leaf_lvl_) {
     case 3: {
         auto& e3 = pdpt_->entry(target);
-        res = { e3.paddr(), usize(PageSize::size1G) };
+        res = { e3.paddr(), usize(page_size::SIZE_1G) };
         e3.entry = 0;
         break;
     }
     case 2: {
         auto& e2 = pd_->entry(target);
-        res = { e2.paddr(), usize(PageSize::size2M) };
+        res = { e2.paddr(), usize(page_size::SIZE_2M) };
         e2.entry = 0;
         break;
     }
     case 1: {
         auto& e1 = pt_->entry(target);
-        res = { e1.paddr(), usize(PageSize::size4K) };
+        res = { e1.paddr(), usize(page_size::SIZE_4K) };
         e1.entry = 0;
         break;
     }
@@ -380,21 +388,21 @@ UnmapResult PageCursor::unmap_current()
     return res;
 }
 
-usize PageCursor::unmap_range(
+usize page_cursor::unmap_range(
     glox::function_ref<void(vaddr, paddr, usize)> on_unmap
 )
 {
-    usize unmappedBytes = 0;
+    usize unmapped_bytes = 0;
 
     while (seek_next_mapped()) {
         vaddr va = cur_;
         auto res = unmap_current();
-        unmappedBytes += res.size;
+        unmapped_bytes += res.size;
         if (on_unmap)
             on_unmap(va, res.phys, res.size);
     }
 
-    return unmappedBytes;
+    return unmapped_bytes;
 }
 
 } // namespace arch::vmem

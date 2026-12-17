@@ -66,7 +66,7 @@ if (COMPILE_TESTS)
     add_compile_definitions(GLOXTESTING)
 endif()
 if (FORCE_DEBUG_CHECKS OR CMAKE_BUILD_TYPE EQUAL "DEBUG")
-    add_compile_definitions(DEBUG)
+    add_compile_definitions(KERNEL_DEBUG)
 endif()
 
 

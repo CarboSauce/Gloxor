@@ -10,30 +10,30 @@ using namespace gx;
 using namespace arch;
 
 namespace gx {
-VKSpace kAddrSpace { };
-inline auto to_mask(PagePrivileges p, PageCaching c)
+vkspace k_addr_space { };
+inline auto to_mask(page_privileges p, page_caching c)
 {
     return (u64)p | (u64)c;
 }
-bool gx::VKSpace::map(vaddr from, paddr to, Privileges pv, CacheMode cm)
+bool gx::vkspace::map(vaddr from, paddr to, privileges pv, cache_mode cm)
 {
-    return arch::vmem::map(kAddrSpace.ptable, from, to, vmem_mask(pv, cm));
+    return arch::vmem::map(k_addr_space.ptable, from, to, vmem_mask(pv, cm));
 }
-bool gx::VKSpace::map_huge(vaddr from, paddr to, Privileges pv, CacheMode cm)
+bool gx::vkspace::map_huge(vaddr from, paddr to, privileges pv, cache_mode cm)
 {
     return arch::vmem::map_huge_page(
-        kAddrSpace.ptable, from, to, vmem_mask(pv, cm)
+        k_addr_space.ptable, from, to, vmem_mask(pv, cm)
     );
 }
-bool gx::VKSpace::unmap(vaddr which)
+bool gx::vkspace::unmap(vaddr which)
 {
-    return arch::vmem::unmap(kAddrSpace.ptable, which);
+    return arch::vmem::unmap(k_addr_space.ptable, which);
 }
-void gx::VKSpace::make_current()
+void gx::vkspace::make_current()
 {
     arch::vmem::set_context(ptable);
 }
-paddr gx::VKSpace::translate(vaddr from)
+paddr gx::vkspace::translate(vaddr from)
 {
     return arch::vmem::translate(ptable, from);
 }

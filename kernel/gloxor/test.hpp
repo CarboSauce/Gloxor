@@ -6,12 +6,12 @@
 extern "C++"
 {
 namespace gx {
-    struct Ktest
+    struct ktest
     {
         glox::string name;
         bool (*const init)();
     };
-    struct KtestContext
+    struct ktest_context_t
     {
         int assert_counter = 0;
         int success_counter = 0;
@@ -25,37 +25,37 @@ namespace gx {
 extern "C++"
 {
 namespace gx {
-    inline KtestContext ktestContext;
+    inline ktest_context_t ktest_context;
 }
 }
 #define REGISTER_TEST(name, fnc)                \
     [[gnu::used, gnu::section(".module.test")]] \
-    static gx::Ktest _testptr_##fnc             \
+    static gx::ktest _testptr_##fnc             \
     {                                           \
         name, &fnc                              \
     }
 #define KTEST_EXPECT(expr)                                            \
     do {                                                              \
-        gx::ktestContext.assert_counter++;                            \
+        gx::ktest_context.assert_counter++;                           \
         auto _tmp = (expr);                                           \
         if (!_tmp) {                                                  \
-            gx::ktestContext.failed_counter++;                        \
+            gx::ktest_context.failed_counter++;                       \
             gx::println(                                              \
                 "EXPECT(%)= %", #expr, (_tmp) ? "Success" : "Failure" \
             );                                                        \
         } else {                                                      \
-            gx::ktestContext.success_counter++;                       \
+            gx::ktest_context.success_counter++;                      \
         }                                                             \
     } while (0)
 #define KTEST_ASSERT(expr)                                 \
     do {                                                   \
-        gx::ktestContext.assert_counter++;                 \
+        gx::ktest_context.assert_counter++;                \
         if (!(expr)) {                                     \
-            gx::ktestContext.failed_counter++;             \
+            gx::ktest_context.failed_counter++;            \
             gx::println("KTEST_ASSERT(" #expr ") failed"); \
             return false;                                  \
         } else {                                           \
-            gx::ktestContext.success_counter++;            \
+            gx::ktest_context.success_counter++;           \
         }                                                  \
     } while (0)
 #else

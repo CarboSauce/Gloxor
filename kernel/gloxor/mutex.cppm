@@ -3,27 +3,27 @@ import glox;
 import arch.irq;
 
 export namespace gx {
-class IrqDisabler
+class irq_disabler
 {
-    arch::irqT irqCtx;
+    arch::irq_t irq_ctx;
 
 public:
-    IrqDisabler() = default;
+    irq_disabler() = default;
     void lock();
     void unlock();
-    IrqDisabler(IrqDisabler const&) = delete;
-    IrqDisabler& operator=(IrqDisabler const&) = delete;
+    irq_disabler(irq_disabler const&) = delete;
+    irq_disabler& operator=(irq_disabler const&) = delete;
 };
 
-class IrqScopeLock
+class irq_scope_lock
 {
-    gx::IrqDisabler l;
-    glox::scoped_lock<IrqDisabler> m { l };
+    gx::irq_disabler l;
+    glox::scoped_lock<irq_disabler> m { l };
 };
 
-class IrqSpinLock
+class irq_spin_lock
 {
-    gx::IrqDisabler l;
+    gx::irq_disabler l;
     glox::spinlock s;
 
 public:
@@ -40,9 +40,9 @@ public:
     }
 };
 
-class IrqFairSpinLock
+class irq_fair_spin_lock
 {
-    gx::IrqDisabler l;
+    gx::irq_disabler l;
     glox::fair_spinlock s;
 
 public:

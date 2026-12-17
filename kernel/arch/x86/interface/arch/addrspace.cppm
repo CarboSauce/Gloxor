@@ -23,14 +23,14 @@ inline constexpr u64 PFN_DB_BASE = VIRT_MEM_END;
 inline constexpr u64 PFN_DB_END = PFN_DB_BASE + 1024uz * 1024 * 1024 * 1024;
 
 static_assert(KERNEL_MEM_BASE > PFN_DB_END);
-inline vaddr kernelPhysOffset;
-inline vaddr kernelVirtOffset;
-inline usize kernelMappingOffset;
+inline vaddr kernel_phys_offset;
+inline vaddr kernel_virt_offset;
+inline usize kernel_mapping_offset;
 
 inline vaddr get_real_kernel_addr(vaddr virt)
 {
     GLOX_ASSERT(virt >= arch::KERNEL_MEM_BASE);
-    return virt + kernelMappingOffset;
+    return virt + kernel_mapping_offset;
 }
 inline vaddr get_real_kernel_addr(void const* virt)
 {

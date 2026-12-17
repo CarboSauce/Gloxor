@@ -10,7 +10,7 @@ extern "C"
 {
 uacpi_status uacpi_kernel_get_rsdp(uacpi_phys_addr* out_rsdp_address)
 {
-    *out_rsdp_address = arch::archInfo.acpiRsdp;
+    *out_rsdp_address = arch::arch_info.acpi_rsdp;
     return UACPI_STATUS_OK;
 }
 }

@@ -14,13 +14,13 @@ void init_buddy()
     gx::println("[buddy] init buddy");
     gx::boot_reclaim([](void* p, usize s) {
         auto phys = arch::get_real_address((vaddr)p);
-        buddyAllocator.add_region(phys, s);
+        k_buddy_allocator.add_region(phys, s);
     });
 }
 
 void* buddy_alloc(usize size)
 {
-    auto phys = buddyAllocator.alloc_bytes(size);
+    auto phys = k_buddy_allocator.alloc_bytes(size);
     if (phys == 0) {
         return nullptr;
     }
@@ -28,7 +28,7 @@ void* buddy_alloc(usize size)
 }
 void* buddy_alloc_order(usize order)
 {
-    auto phys = buddyAllocator.alloc_order(order);
+    auto phys = k_buddy_allocator.alloc_order(order);
     if (phys == 0) {
         return nullptr;
     }
@@ -40,7 +40,7 @@ void buddy_free(void* ptr, usize size)
         return;
     }
     auto phys = arch::get_real_address((vaddr)ptr);
-    buddyAllocator.free_bytes(phys, size);
+    k_buddy_allocator.free_bytes(phys, size);
 }
 void buddy_free_order(void* ptr, usize order)
 {
@@ -48,6 +48,6 @@ void buddy_free_order(void* ptr, usize order)
         return;
     }
     auto phys = arch::get_real_address((vaddr)ptr);
-    buddyAllocator.free_order(phys, order);
+    k_buddy_allocator.free_order(phys, order);
 }
 } // namespace gx

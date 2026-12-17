@@ -7,46 +7,46 @@ import std;
 
 export namespace gx {
 
-class StackBox
+class stack_box
 {
-    void* stackBase = nullptr;
-    void* savedSp = nullptr;
+    void* stack_base = nullptr;
+    void* saved_sp_ = nullptr;
 
 public:
-    StackBox(void* base, void* sp)
-        : stackBase(base)
-        , savedSp(sp)
+    stack_box(void* base, void* sp)
+        : stack_base(base)
+        , saved_sp_(sp)
     {
     }
-    StackBox(StackBox const&) = delete;
-    StackBox& operator=(StackBox const&) = delete;
+    stack_box(stack_box const&) = delete;
+    stack_box& operator=(stack_box const&) = delete;
 
-    StackBox(StackBox&& other)
-        : stackBase(glox::exchange(other.stackBase, nullptr))
-        , savedSp(glox::exchange(other.savedSp, nullptr))
+    stack_box(stack_box&& other)
+        : stack_base(glox::exchange(other.stack_base, nullptr))
+        , saved_sp_(glox::exchange(other.saved_sp_, nullptr))
     {
     }
 
-    StackBox& operator=(StackBox&& other)
+    stack_box& operator=(stack_box&& other)
     {
         if (this != &other) {
-            if (stackBase != nullptr)
-                gx::buddy_free_order(stackBase, 2);
+            if (stack_base != nullptr)
+                gx::buddy_free_order(stack_base, 2);
 
-            stackBase = glox::exchange(other.stackBase, nullptr);
-            savedSp = glox::exchange(other.savedSp, nullptr);
+            stack_base = glox::exchange(other.stack_base, nullptr);
+            saved_sp_ = glox::exchange(other.saved_sp_, nullptr);
         }
 
         return *this;
     }
 
-    ~StackBox()
+    ~stack_box()
     {
-        if (stackBase != nullptr)
-            gx::buddy_free_order(stackBase, 1);
+        if (stack_base != nullptr)
+            gx::buddy_free_order(stack_base, 1);
     }
 
-    static glox::option<StackBox> create()
+    static glox::option<stack_box> create()
     {
         auto stack = gx::buddy_alloc_order(1);
 
@@ -55,37 +55,38 @@ public:
 
         auto* base = static_cast<void*>(stack);
         auto* top = static_cast<void*>(
-            static_cast<std::byte*>(base) + (gx::buddyAllocator.PAGE_SIZE * 2)
+            static_cast<std::byte*>(base)
+            + (gx::k_buddy_allocator.PAGE_SIZE * 2)
         );
 
-        return StackBox { base, top };
+        return stack_box { base, top };
     }
 
     void* base() const
     {
-        return stackBase;
+        return stack_base;
     }
 
     void* top() const
     {
         return static_cast<void*>(
-            static_cast<std::byte*>(stackBase)
-            + (gx::buddyAllocator.PAGE_SIZE * 2)
+            static_cast<std::byte*>(stack_base)
+            + (gx::k_buddy_allocator.PAGE_SIZE * 2)
         );
     }
 
     void*& saved_sp()
     {
-        return savedSp;
+        return saved_sp_;
     }
     void* const& saved_sp() const
     {
-        return savedSp;
+        return saved_sp_;
     }
 
     void set_saved_sp(void* sp)
     {
-        savedSp = sp;
+        saved_sp_ = sp;
     }
 };
 

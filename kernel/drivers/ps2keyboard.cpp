@@ -7,7 +7,7 @@ import glox;
 
 static void kbd_handler()
 {
-    auto val = inb(0x60);
+    auto val = x86::inb(0x60);
     gx::println("Kbval = %", val);
     gx::pic::send_eoi_master();
 }
@@ -19,8 +19,8 @@ static void init_keyboard()
     gx::pic::unmask_master_irq(1);
 }
 
-glox::initgraph::task ps2KeyboardTask {
-    &gx::preSchedInit,
+glox::initgraph::task ps2_keyboard_task {
+    &gx::pre_sched_init,
     "ps2_keyboard",
     glox::initgraph::require {
         gx::pic_init_stage(),

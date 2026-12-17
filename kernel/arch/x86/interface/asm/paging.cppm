@@ -5,29 +5,29 @@ import std.compat;
 
 // TODO: this namespace name is so bad, change it
 export namespace x86::vmem {
-enum PagingBits
+enum paging_bits
 {
-    present = 1,
-    writable = 1 << 1,
-    user = 1 << 2,
-    writeThrough = 1 << 3,
-    cacheDisable = 1 << 4,
-    accessed = 1 << 5,
-    dirty = 1 << 6,
-    granul = 1 << 7,
-    globalPage = 1 << 8,
-    ptePAT = 1 << 7,
-    pdePAT = 1 << 12,
-    pdptePAT = 1 << 12,
-    noexec = size_t(1) << 63
+    PRESENT = 1,
+    WRITABLE = 1 << 1,
+    USER = 1 << 2,
+    WRITE_THROUGH = 1 << 3,
+    CACHE_DISABLE = 1 << 4,
+    ACCESSED = 1 << 5,
+    DIRTY = 1 << 6,
+    GRANUL = 1 << 7,
+    GLOBAL_PAGE = 1 << 8,
+    PTE_PAT = 1 << 7,
+    PDE_PAT = 1 << 12,
+    PDPTE_PAT = 1 << 12,
+    NOEXEC = size_t(1) << 63
 };
-enum class PteShift
+enum class pte_shift
 {
-    lvl1 = 12, // 4KB page
-    lvl2 = 21, // 2MB page
-    lvl3 = 30, // 1GB page
-    lvl4 = 39,
-    lvl5 = 48
+    LVL1 = 12, // 4KB page
+    LVL2 = 21, // 2MB page
+    LVL3 = 30, // 1GB page
+    LVL4 = 39,
+    LVL5 = 48
 };
 
 constexpr u64 get_physical(u64 entry)
@@ -39,29 +39,29 @@ constexpr u64 mask_entry(u64 physAddr, u64 mask)
 {
     return (get_physical(physAddr)) | mask;
 }
-constexpr size_t pte_index(u64 addr, PteShift shiftval)
+constexpr size_t pte_index(u64 addr, pte_shift shiftval)
 {
     return (addr >> static_cast<int>(shiftval)) & 0x1ff;
 }
 
-enum PageLevel
+enum page_level
 {
-    lvl1 = 1,
-    lvl2,
-    lvl3,
-    lvl4,
-    lvl5
+    LVL1 = 1,
+    LVL2,
+    LVL3,
+    LVL4,
+    LVL5
 };
 
 template <size_t I>
-struct alignas(0x1000) PageTable;
+struct alignas(0x1000) page_table;
 
 template <size_t I>
-struct PageEntry
+struct page_entry
 {
     constexpr static size_t LVL = I;
     u64 entry;
-    void set(vaddr addr, PagingBits mask)
+    void set(vaddr addr, paging_bits mask)
     {
         entry = (addr & 0x000ffffffffff000) | mask;
     }
@@ -74,25 +74,25 @@ struct PageEntry
         auto realaddr = paddr();
         if (realaddr < arch::PHYSICAL_MEM_BASE)
             realaddr += arch::PHYSICAL_MEM_BASE;
-        return reinterpret_cast<PageTable<PageLevel(LVL - 1)>*>(realaddr);
+        return reinterpret_cast<page_table<page_level(LVL - 1)>*>(realaddr);
     }
     auto vaddr()
     {
         auto realaddr = paddr();
         if (realaddr < arch::PHYSICAL_MEM_BASE)
             realaddr += arch::PHYSICAL_MEM_BASE;
-        return reinterpret_cast<PageTable<PageLevel(LVL - 1)>*>(realaddr);
+        return reinterpret_cast<page_table<page_level(LVL - 1)>*>(realaddr);
     }
     constexpr bool is_present() const
     {
-        return (entry & present) != 0;
+        return (entry & PRESENT) != 0;
     }
     constexpr bool is_huge() const
     {
-        if constexpr (I == lvl1)
+        if constexpr (I == LVL1)
             return false;
         else
-            return (entry & granul) != 0;
+            return (entry & GRANUL) != 0;
     }
     void clear()
     {
@@ -105,7 +105,7 @@ struct PageEntry
  * slowly shift towards using this type for all ptable manipulations
  */
 template <size_t I>
-struct alignas(0x1000) PageTable
+struct alignas(0x1000) page_table
 {
     static constexpr size_t LVL = I;
     static_assert(
@@ -116,7 +116,7 @@ struct alignas(0x1000) PageTable
     static constexpr size_t PAGE_SIZE = size_t(1) << SHIFT; // 4K, 2M, 1G, 512G
     static constexpr vaddr PAGE_MASK = ~(PAGE_SIZE - 1);
 
-    PageEntry<I> entries[512];
+    page_entry<I> entries[512];
 
     auto begin()
     {
@@ -130,14 +130,14 @@ struct alignas(0x1000) PageTable
     {
         return (addr >> SHIFT) & 0x1ff;
     }
-    PageEntry<I> const& entry(vaddr addr) const
+    page_entry<I> const& entry(vaddr addr) const
     {
         return entries[index(addr)];
     }
-    PageEntry<I>& entry(vaddr addr)
+    page_entry<I>& entry(vaddr addr)
     {
-        return const_cast<PageEntry<I>&>(
-            static_cast<PageTable<I> const&>(*this).entry(addr)
+        return const_cast<page_entry<I>&>(
+            static_cast<page_table<I> const&>(*this).entry(addr)
         );
     }
     /**
@@ -148,14 +148,14 @@ struct alignas(0x1000) PageTable
     auto const* next(vaddr addr) const
     {
         static_assert(
-            I > PageLevel::lvl1, "Can't get next table from lvl1 page table"
+            I > page_level::LVL1, "Can't get next table from lvl1 page table"
         );
         return entries[index(addr)].vaddr();
     }
     auto next(vaddr addr)
     {
         static_assert(
-            I > PageLevel::lvl1, "Can't get next table from lvl1 page table"
+            I > page_level::LVL1, "Can't get next table from lvl1 page table"
         );
         return entries[index(addr)].vaddr();
     }

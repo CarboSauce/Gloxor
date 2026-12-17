@@ -3,16 +3,16 @@ import gloxor.types;
 
 export namespace arch {
 
-using irqT = u64;
+using irq_t = u64;
 
-inline irqT save_irq()
+inline irq_t save_irq()
 {
-    irqT flags;
+    irq_t flags;
     asm volatile("pushf;pop %0" : "=rm"(flags) : : "memory");
     return flags;
 }
 
-inline void restore_irq(irqT flags)
+inline void restore_irq(irq_t flags)
 {
     asm("push %0;popf" : : "rm"(flags) : "memory", "cc");
 }

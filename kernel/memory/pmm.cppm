@@ -5,9 +5,9 @@ import gloxor.types;
 import gloxor.initgraph;
 
 #if defined(__GNUC__) && !defined(__clang__)
-#define mallocAttribute(...) malloc(__VA_ARGS__)
+#define MALLOC_ATTRIBUTE(...) malloc(__VA_ARGS__)
 #else
-#define mallocAttribute(...)
+#define MALLOC_ATTRIBUTE(...)
 #endif
 
 export namespace gx {
@@ -15,7 +15,7 @@ export namespace gx {
  * @brief use this incase you need access to internals of pmm,
  * its temporary workaround of not having proper initilalization functions
  */
-constexpr usize pmmChunkSize = 0x1000;
+constexpr usize PMM_CHUNK_SIZE = 0x1000;
 
 void* boot_alloc(usize size, usize alignment = alignof(std::max_align_t));
 void* boot_alloc_z(usize size, usize alignment = alignof(std::max_align_t));

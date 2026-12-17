@@ -5,29 +5,26 @@ import glox;
 
 #include "cpuid.h"
 
-export {
-namespace statusFlags { // clang-format off
-enum Eflags
+export namespace x86 { // clang-format off
+enum eflags
 { 
-    carry       = 0x00000001,
-    parity      = 0x00000004,
-    adjust      = 0x00000010,
-    zero        = 0x00000040,
-    sign        = 0x00000080, 
-    trap        = 0x00000100, // set if cpu is in single step
-    interrupt   = 0x00000200,
-    direction   = 0x00000400,
-    overflow    = 0x00000800,
-    iopl        = 0x00003000, // IO privilege flag
-    resume      = 0x00010000,
-    vm          = 0x00020000, // Virtual 8086 mode flag
-    ac          = 0x00040000, // Allignment check
-    vif         = 0x00080000, // Virtual interrupt flag
-    vip         = 0x00100000, // Virtual interrupt pending
-    cpuid       = 0x00200000, // if able to use CPUID
+    CARRY       = 0x00000001,
+    PARITY      = 0x00000004,
+    ADJUST      = 0x00000010,
+    ZERO        = 0x00000040,
+    SIGN        = 0x00000080, 
+    TRAP        = 0x00000100, // set if cpu is in single step
+    INTERRUPT   = 0x00000200,
+    DIRECTION   = 0x00000400,
+    OVERFLOW    = 0x00000800,
+    IOPL        = 0x00003000, // IO privilege flag
+    RESUME      = 0x00010000,
+    VM          = 0x00020000, // Virtual 8086 mode flag
+    AC          = 0x00040000, // Allignment check
+    VIF         = 0x00080000, // Virtual interrupt flag
+    VIP         = 0x00100000, // Virtual interrupt pending
+    CPUID       = 0x00200000, // if able to use CPUID
 };
-
-} // clang-format on
 
 inline void io_wait()
 {
@@ -56,20 +53,20 @@ inline uint8_t inb(uint16_t port)
     return ret;
 }
 
-inline statusFlags::Eflags get_status_flags()
+inline x86::eflags get_status_flags()
 {
-    statusFlags::Eflags flags;
+    x86::eflags flags;
     __asm__ volatile("pushf;pop %0" : "=rm"(flags) : : "memory");
     return flags;
 }
 
-struct RegisterPair
+struct register_pair
 {
     size_t edx;
     size_t eax;
 };
 
-inline void set_status_flags(statusFlags::Eflags flags)
+inline void set_status_flags(x86::eflags flags)
 {
     __asm__ volatile("push %0;popf" : : "rm"(flags) : "memory", "cc");
 }
@@ -132,7 +129,7 @@ inline void write_cr8(u64 val)
  * reserved
  * @return gx::pair<uint32_t,uint32_t>
  */
-inline RegisterPair xgetbv(size_t ecx)
+inline register_pair xgetbv(size_t ecx)
 {
     size_t eax, edx;
     __asm__("xgetbv" : "=a"(eax), "=d"(edx) : "c"(ecx));
@@ -146,7 +143,7 @@ inline void xsetbv(size_t ecx, size_t edx, size_t eax)
 
 inline auto cpuid(uint32_t code)
 {
-    struct CpuidT
+    struct cpuid_t
     {
         uint32_t eax, ebx, ecx, edx;
     } val;

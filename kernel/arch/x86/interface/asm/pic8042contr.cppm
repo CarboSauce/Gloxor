@@ -23,7 +23,7 @@ constexpr auto PIC_EOI = 0x20; /* End-of-interrupt ccommand code */
 
 glox::initgraph::stage* pic_init_stage();
 
-struct PicContext
+struct pic_context
 {
     u8 masterMask;
     u8 slaveMask;

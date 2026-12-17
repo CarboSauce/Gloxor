@@ -9,9 +9,9 @@ import gloxor.lib;
 import gloxor.sched.scheduler;
 
 namespace gx {
-Thread::Thread(glox::string name, thread_func func, void* arg)
-    : name_(std::move(name))
-    , stack(StackBox::create().val())
+thread::thread(glox::string name, thread_func func, void* arg)
+    : tname(std::move(name))
+    , stack(stack_box::create().val())
 {
     stack.set_saved_sp(arch::setup_stack(stack.top(), func, arg));
 }

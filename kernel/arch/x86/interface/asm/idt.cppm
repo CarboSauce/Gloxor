@@ -6,17 +6,8 @@ constexpr auto IDT_INTERRUPTGATE = 0b10001110;
 constexpr auto IDT_CALLGATE = 0b10001100;
 constexpr auto IDT_TRAPGATE = 0b10001111;
 
-struct InterruptFrame
-{
-    size_t ip;
-    size_t cs;
-    size_t flags;
-    size_t sp;
-    size_t ss;
-};
-
 namespace arch {
-    struct [[gnu::packed]] InterruptRegs
+    struct [[gnu::packed]] interrupt_regs
     {
         uint64_t r15;
         uint64_t r14;
@@ -48,12 +39,12 @@ namespace arch {
     };
 } // namespace arch
 
-struct [[gnu::packed]] Idt
+struct [[gnu::packed]] idt
 {
     uint16_t offset_1; // offset bits 0..15
     uint16_t selector; // a code segment selector in GDT or LDT
-    uint8_t
-        ist; // bits 0..2 holds Interrupt Stack Table offset, rest of bits zero.
+    uint8_t ist; // bits 0..2 holds Interrupt Stack Table offset, rest of bits
+                 // zero.
     uint8_t type_attr; // type and attributes
     uint16_t offset_2; // offset bits 16..31
 #ifdef __amd64
@@ -81,20 +72,20 @@ struct [[gnu::packed]] Idt
     }
 };
 
-struct [[gnu::packed]] IdtPointer
+struct [[gnu::packed]] idt_pointer
 {
     uint16_t size;
-    Idt* base;
+    idt* base;
 };
 
-inline void load_idt(IdtPointer const& ptr)
+inline void load_idt(idt_pointer const& ptr)
 {
     asm("lidt %0" : : "m"(ptr));
 }
 
-inline IdtPointer get_idt()
+inline idt_pointer get_idt()
 {
-    IdtPointer ptr;
+    idt_pointer ptr;
     asm("sidt %0" : "=m"(ptr));
     return ptr;
 }

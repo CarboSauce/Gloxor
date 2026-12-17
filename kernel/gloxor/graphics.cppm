@@ -5,7 +5,7 @@ import gloxor.types;
 export namespace gx {
 using color_t = u32;
 
-struct Framebuffer
+struct framebuffer
 {
     color_t* fbBeg;
     color_t* fbEnd;
@@ -20,9 +20,9 @@ struct Framebuffer
     int blueMaskShift;
 };
 
-template <typename iter, typename T>
+template <typename Iter, typename T>
 void draw_rectangle(
-    iter beg,
+    Iter beg,
     usize fbwidth,
     ::glox::vec2<T> pos,
     ::glox::vec2<T> size,

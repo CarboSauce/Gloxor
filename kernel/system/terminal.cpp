@@ -9,33 +9,35 @@ import glox;
 
 using namespace gx;
 
-extern "C++" u8 const fontBitmap[];
+namespace gx {
+extern "C++" u8 const FONT_BITMAP[];
+}
 
 namespace gx::term {
-static flanterm_context* flantermContext = nullptr;
+static flanterm_context* flanterm_context = nullptr;
 glox::span<u8> get_used_memory_range()
 {
     return {
-        (u8*)machineInfo.fbInfoEntry.begin,
-        (u8*)machineInfo.fbInfoEntry.end,
+        (u8*)machine_info.fb_info_entry.begin,
+        (u8*)machine_info.fb_info_entry.end,
     };
 }
 
-void init_term(gx::BootInfo::FbInfo const& fb)
+void init_term(gx::boot_info::fb_info const& fb)
 {
-    flantermContext = flanterm_fb_init(
+    flanterm_context = flanterm_fb_init(
         NULL, //[](size_t s) { return gx::boot_alloc(s); },
         NULL, //[](void* p, size_t s) { return gx::boot_dealloc(p, s); },
         (uint32_t*)fb.begin,
         fb.width,
         fb.height,
         fb.pitch,
-        fb.redMaskSize,
-        fb.redMaskShift,
-        fb.greenMaskSize,
-        fb.greenMaskShift,
-        fb.blueMaskSize,
-        fb.blueMaskShift,
+        fb.red_mask_size,
+        fb.red_mask_shift,
+        fb.green_mask_size,
+        fb.green_mask_shift,
+        fb.blue_mask_size,
+        fb.blue_mask_shift,
         NULL,
         NULL,
         NULL,
@@ -43,7 +45,7 @@ void init_term(gx::BootInfo::FbInfo const& fb)
         NULL,
         NULL,
         NULL,
-        (void*)&fontBitmap,
+        (void*)&FONT_BITMAP,
         8,
         16,
         1,
@@ -55,17 +57,17 @@ void init_term(gx::BootInfo::FbInfo const& fb)
 }
 void write_str(char const* str, size_t size)
 {
-    if (flantermContext != nullptr)
-        flanterm_write(flantermContext, str, size);
+    if (flanterm_context != nullptr)
+        flanterm_write(flanterm_context, str, size);
 }
 void write_str(std::string_view str)
 {
-    if (flantermContext != nullptr)
-        flanterm_write(flantermContext, str.data(), str.length());
+    if (flanterm_context != nullptr)
+        flanterm_write(flanterm_context, str.data(), str.length());
 }
 void clear_screen(color_t)
 {
-    if (flantermContext != nullptr)
-        flanterm_write(flantermContext, "\e[2J", 4);
+    if (flanterm_context != nullptr)
+        flanterm_write(flanterm_context, "\e[2J", 4);
 }
 } // namespace gx::term

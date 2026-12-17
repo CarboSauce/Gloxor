@@ -13,9 +13,9 @@ import gloxor.system.logging;
 #include <glox/assert.hpp>
 
 export namespace gx {
-struct PfnDesc
+struct pfn_desc
 {
-    enum PfnDescType
+    enum pfn_desc_type
     {
         TAG_BUDDY = 0x00,
         TAG_META = 0x01,
@@ -47,15 +47,15 @@ struct PfnDesc
     {
         return (entry & TAG_MASK) == TAG_LARGE_TAIL;
     }
-    static PfnDesc make_reserved()
+    static pfn_desc make_reserved()
     {
         return { 0 };
     }
-    static PfnDesc make_buddy_free(std::size_t o) noexcept
+    static pfn_desc make_buddy_free(std::size_t o) noexcept
     {
         return { (u64(o) << 6) | 32 };
     }
-    static PfnDesc make_allocated(std::size_t o) noexcept
+    static pfn_desc make_allocated(std::size_t o) noexcept
     {
         return { u64(o) << 6 };
     }
@@ -69,7 +69,7 @@ struct PfnDesc
         return entry >> 6;
     }
 
-    static PfnDesc from_raw(std::uint64_t r) noexcept
+    static pfn_desc from_raw(std::uint64_t r) noexcept
     {
         return { r };
     }
@@ -77,38 +77,38 @@ struct PfnDesc
     {
         return entry;
     }
-    void set_desc(PfnDesc desc)
+    void set_desc(pfn_desc desc)
     {
         entry = desc.entry;
     }
 };
 
-class PfndbManager
+class pfndb_manager
 {
     // TODO: should be std::atomic, needs to change api of buddy allocator
     // or maybe should change PfndbEntry to atomic<u64> entry
-    std::atomic<PfnDesc>* pfndbEntries;
-    usize entryCount;
+    std::atomic<pfn_desc>* pfndb_entries;
+    usize entry_count;
 
     static constexpr std::size_t PAGE_SIZE = 4096;
-    static constexpr std::size_t PFNS_PER_PAGE = PAGE_SIZE / sizeof(PfnDesc);
+    static constexpr std::size_t PFNS_PER_PAGE = PAGE_SIZE / sizeof(pfn_desc);
     static constexpr std::size_t SEGMENT_SHIFT
         = 12 + std::countr_zero(PFNS_PER_PAGE);
 
 public:
-    [[nodiscard]] PfnDesc get_desc(std::uintptr_t pfn) const
+    [[nodiscard]] pfn_desc get_desc(std::uintptr_t pfn) const
     {
-        GLOX_ASSERT(pfn < entryCount);
+        GLOX_ASSERT(pfn < entry_count);
 
-        return reinterpret_cast<std::atomic<PfnDesc> const*>(
+        return reinterpret_cast<std::atomic<pfn_desc> const*>(
             arch::PFN_DB_BASE
         )[pfn]
             .load();
     }
-    void set_desc(std::uintptr_t pfn, PfnDesc desc)
+    void set_desc(std::uintptr_t pfn, pfn_desc desc)
     {
         auto* ptr
-            = reinterpret_cast<std::atomic<PfnDesc>*>(arch::PFN_DB_BASE) + pfn;
+            = reinterpret_cast<std::atomic<pfn_desc>*>(arch::PFN_DB_BASE) + pfn;
         ptr->store(desc);
     }
     [[nodiscard]] void* pfn_to_virt(std::uintptr_t pfn) const
@@ -117,34 +117,34 @@ public:
     }
     [[nodiscard]] bool is_valid(std::uintptr_t pfn) const
     {
-        return pfn < entryCount;
+        return pfn < entry_count;
     }
 
-    static constexpr std::uint64_t TAG_BUDDY = PfnDesc::TAG_BUDDY;
-    static constexpr std::uint64_t TAG_META = PfnDesc::TAG_META;
-    static constexpr std::uint64_t TAG_SLAB = PfnDesc::TAG_SLAB;
-    static constexpr std::uint64_t TAG_LARGE = PfnDesc::TAG_LARGE;
-    static constexpr std::uint64_t TAG_LARGE_TAIL = PfnDesc::TAG_LARGE_TAIL;
-    static constexpr std::uint64_t TAG_INVALID = PfnDesc::TAG_INVALID;
+    static constexpr std::uint64_t TAG_BUDDY = pfn_desc::TAG_BUDDY;
+    static constexpr std::uint64_t TAG_META = pfn_desc::TAG_META;
+    static constexpr std::uint64_t TAG_SLAB = pfn_desc::TAG_SLAB;
+    static constexpr std::uint64_t TAG_LARGE = pfn_desc::TAG_LARGE;
+    static constexpr std::uint64_t TAG_LARGE_TAIL = pfn_desc::TAG_LARGE_TAIL;
+    static constexpr std::uint64_t TAG_INVALID = pfn_desc::TAG_INVALID;
 
     friend void init_pfndb();
 };
 
-constinit inline PfndbManager pfndbManager = { };
+constinit inline pfndb_manager pfndb_manager = { };
 
-struct PfndbAccessor
+struct pfndb_accessor
 {
-    [[nodiscard]] PfnDesc get_desc(std::uintptr_t pfn) const
+    [[nodiscard]] pfn_desc get_desc(std::uintptr_t pfn) const
     {
-        return pfndbManager.get_desc(pfn);
+        return pfndb_manager.get_desc(pfn);
     }
-    void set_desc(std::uintptr_t pfn, PfnDesc desc)
+    void set_desc(std::uintptr_t pfn, pfn_desc desc)
     {
-        return pfndbManager.set_desc(pfn, desc);
+        return pfndb_manager.set_desc(pfn, desc);
     }
     [[nodiscard]] void* pfn_to_virt(std::uintptr_t pfn) const
     {
-        return pfndbManager.pfn_to_virt(pfn);
+        return pfndb_manager.pfn_to_virt(pfn);
     }
     [[nodiscard]] std::uintptr_t virt_to_pfn(void const* p) const
     {
@@ -152,81 +152,84 @@ struct PfndbAccessor
     }
     [[nodiscard]] bool is_valid(std::uintptr_t pfn) const
     {
-        return pfndbManager.is_valid(pfn);
+        return pfndb_manager.is_valid(pfn);
     }
 
-    static constexpr std::uint64_t TAG_BUDDY = PfnDesc::TAG_BUDDY;
-    static constexpr std::uint64_t TAG_META = PfnDesc::TAG_META;
-    static constexpr std::uint64_t TAG_SLAB = PfnDesc::TAG_SLAB;
-    static constexpr std::uint64_t TAG_LARGE = PfnDesc::TAG_LARGE;
-    static constexpr std::uint64_t TAG_LARGE_TAIL = PfnDesc::TAG_LARGE_TAIL;
-    static constexpr std::uint64_t TAG_INVALID = PfnDesc::TAG_INVALID;
+    static constexpr std::uint64_t TAG_BUDDY = pfn_desc::TAG_BUDDY;
+    static constexpr std::uint64_t TAG_META = pfn_desc::TAG_META;
+    static constexpr std::uint64_t TAG_SLAB = pfn_desc::TAG_SLAB;
+    static constexpr std::uint64_t TAG_LARGE = pfn_desc::TAG_LARGE;
+    static constexpr std::uint64_t TAG_LARGE_TAIL = pfn_desc::TAG_LARGE_TAIL;
+    static constexpr std::uint64_t TAG_INVALID = pfn_desc::TAG_INVALID;
 };
-static_assert(glox::pfndb_accessor<PfndbAccessor>);
+static_assert(glox::pfndb_accessor<pfndb_accessor>);
 
 void init_pfndb()
 {
     // this allocation code can be probably reworked
     // instead of using list make a segment array in deque fashion
 
-    struct BackingMapRegion
+    struct backing_map_region
     {
         uintptr_t base;
         usize length;
     };
 
-    struct BackingMapRegionEntry
+    struct backing_map_region_entry
     {
-        BackingMapRegion region;
+        backing_map_region region;
         glox::list_node list_node;
     };
-    glox::intrusive_list<BackingMapRegionEntry> backingMapRegions = { };
-    constexpr usize pageSize = 4096;
-    constexpr usize pfnsPerPage = pageSize / sizeof(PfnDesc);
+    glox::intrusive_list<backing_map_region_entry> backing_map_regions = { };
+    constexpr usize page_size = arch::vmem::PAGE_SIZE;
+    constexpr usize pfns_per_page = page_size / sizeof(pfn_desc);
 
     usize const base = arch::PFN_DB_BASE;
 
-    auto isAvailable = [](auto const& region) {
-        return region.type == BootInfo::MemTypes::usable
-            || region.type == BootInfo::MemTypes::reclaimable;
+    auto is_available = [](auto const& region) {
+        return region.type == boot_info::mem_types::USABLE
+            or region.type == boot_info::mem_types::RECLAIMABLE;
     };
 
     // find the highest pfn
-    usize maxPfn = 0;
+    usize max_pfn = 0;
 
-    for (auto const& region : gx::machineInfo.mmapEntries) {
-        if (!isAvailable(region))
+    for (auto const& region : gx::machine_info.mmap_entries) {
+        if (not is_available(region))
             continue;
 
-        maxPfn = std::max(
-            maxPfn, static_cast<usize>((region.base + region.length) / pageSize)
+        max_pfn = std::max(
+            max_pfn,
+            static_cast<usize>(
+                (region.base + region.length) / arch::vmem::PAGE_SIZE
+            )
         );
     }
 
-    pfndbManager.entryCount = maxPfn;
+    pfndb_manager.entry_count = max_pfn;
 
-    gx::println("[pfndb] % PFNs", maxPfn);
+    gx::println("[pfndb] % PFNs", max_pfn);
 
     // build a list of populated pfn db segments
-    for (auto const& region : gx::machineInfo.mmapEntries) {
-        if (!isAvailable(region) || !region.length)
+    for (auto const& region : gx::machine_info.mmap_entries) {
+        if (not is_available(region) or not region.length)
             continue;
 
         usize const first
-            = (region.base + pageSize - 1) / pageSize / pfnsPerPage;
+            = (region.base + page_size - 1) / page_size / pfns_per_page;
 
         usize const last
-            = ((region.base + region.length - 1) / pageSize) / pfnsPerPage;
+            = ((region.base + region.length - 1) / page_size) / pfns_per_page;
 
         for (usize segment = first; segment <= last; ++segment) {
             bool exists = false;
 
-            for (auto const& entry : backingMapRegions) {
-                usize const start = (entry.region.base - base) / pageSize;
+            for (auto const& entry : backing_map_regions) {
+                usize const start = (entry.region.base - base) / page_size;
 
-                usize const end = start + entry.region.length / pageSize;
+                usize const end = start + entry.region.length / page_size;
 
-                if (segment >= start && segment < end) {
+                if (segment >= start and segment < end) {
                     exists = true;
                     break;
                 }
@@ -235,71 +238,72 @@ void init_pfndb()
             if (exists)
                 continue;
 
-            auto* entry = static_cast<BackingMapRegionEntry*>(
-                gx::boot_alloc(sizeof(BackingMapRegionEntry))
+            auto* entry = static_cast<backing_map_region_entry*>(
+                gx::boot_alloc(sizeof(backing_map_region_entry))
             );
 
-            new (entry) BackingMapRegionEntry {
+            new (entry) backing_map_region_entry {
                 .region = {
-                    .base = base + segment * pageSize,
-                    .length = pageSize,
+                    .base = base + segment * page_size,
+                    .length = page_size,
                 },
                 .list_node = {},
             };
 
-            backingMapRegions.push_back(entry);
+            backing_map_regions.push_back(entry);
         }
     }
 
     // allocate and map backing pages
-    usize mappedSegments = 0;
+    usize mapped_segments = 0;
 
-    for (auto const& entry : backingMapRegions) {
-        usize const start = (entry.region.base - base) / pageSize;
+    for (auto const& entry : backing_map_regions) {
+        usize const start = (entry.region.base - base) / page_size;
 
-        usize const count = entry.region.length / pageSize;
+        usize const count = entry.region.length / page_size;
 
         for (usize i = 0; i < count; ++i) {
-            auto* page = static_cast<PfnDesc*>(gx::page_alloc());
+            auto* page = static_cast<pfn_desc*>(gx::page_alloc());
 
             GLOX_ASSERT(page != nullptr);
 
-            kAddrSpace.map(
-                base + (start + i) * pageSize,
+            k_addr_space.map(
+                base + (start + i) * page_size,
                 arch::get_real_address(reinterpret_cast<vaddr>(page)),
-                arch::vmem::PagePrivileges::readWrite,
-                arch::vmem::PageCaching::writeCombine
+                arch::vmem::page_privileges::READ_WRITE,
+                arch::vmem::page_caching::WRITE_COMBINE
             );
 
-            for (usize j = 0; j < pfnsPerPage; ++j) {
-                new (&page[j]) PfnDesc {
-                    .entry = PfnDesc::TAG_INVALID,
+            for (usize j = 0; j < pfns_per_page; ++j) {
+                new (&page[j]) pfn_desc {
+                    .entry = pfn_desc::TAG_INVALID,
                 };
             }
 
-            ++mappedSegments;
+            ++mapped_segments;
         }
     }
 
     // initialize available physical pages
-    pfndbManager.pfndbEntries = reinterpret_cast<std::atomic<PfnDesc>*>(base);
+    pfndb_manager.pfndb_entries
+        = reinterpret_cast<std::atomic<pfn_desc>*>(base);
 
-    for (auto const& region : gx::machineInfo.mmapEntries) {
-        if (!isAvailable(region))
+    for (auto const& region : gx::machine_info.mmap_entries) {
+        if (not is_available(region))
             continue;
 
-        usize const first = (region.base + pageSize - 1) / pageSize;
+        usize const first = (region.base + page_size - 1) / page_size;
 
-        usize const last = (region.base + region.length) / pageSize;
+        usize const last = (region.base + region.length) / page_size;
 
         for (usize pfn = first; pfn < last; ++pfn)
-            pfndbManager.set_desc(pfn, PfnDesc::make_allocated(0));
+            pfndb_manager.set_desc(pfn, pfn_desc::make_allocated(0));
     }
 
-    backingMapRegions.clear([](auto* ptr) {
+    backing_map_regions.clear([](auto* ptr) {
         gx::boot_dealloc(ptr, sizeof(*ptr));
     });
 
-    gx::println("[pfndb] initialized, % segments mapped", mappedSegments);
+    gx::println("[pfndb] initialized, % segments mapped", mapped_segments);
 }
 } // namespace gx

@@ -2,9 +2,9 @@ export module arch.archinfo;
 import gloxor.types;
 
 export namespace arch {
-struct Kinfo
+struct kinfo
 {
-    vaddr acpiRsdp;
+    vaddr acpi_rsdp;
 };
-inline arch::Kinfo archInfo; // meant to be used by arch specific code
+inline arch::kinfo arch_info; // meant to be used by arch specific code
 } // namespace arch

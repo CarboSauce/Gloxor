@@ -17,13 +17,12 @@ extern "C++" [[noreturn]] void exec_assert(
 );
 }
 
-#define gloxUnimplemented() glox::exec_assert("The function is unimplemented")
 #ifndef NDEBUG
-#ifndef DEBUG
-#define DEBUG
+#ifndef KERNEL_DEBUG
+#define KERNEL_DEBUG
 #endif
 #endif
-#ifdef DEBUG
+#ifdef KERNEL_DEBUG
 #define GLOX_CONCAT_NX(a, b) a##b
 #define GLOX_CONCAT(a, b) GLOX_CONCAT_NX(a, b)
 
@@ -55,12 +54,6 @@ extern "C++" [[noreturn]] void exec_assert(
             glox::exec_assert(#cond " " #msg, loc); \
         }                                           \
     } while (0)
-
-#define gloxDebugError(...) \
-    (glox::exec_assert(__VA_ARGS__, __FILE__, _mSTRINGIFY(__LINE__)))
-#define gloxUnreachable()                           \
-    GLOX_ASSERT(false, "unreachable code invoked"); \
-    __builtin_unreachable()
 #define GLOX_UNREACHABLE()                          \
     GLOX_ASSERT(false, "Unreachable code invoked"); \
     __builtin_unreachable()

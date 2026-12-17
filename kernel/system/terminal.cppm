@@ -8,7 +8,7 @@ import gloxor.graphics;
 import gloxor.kinfo;
 
 export namespace gx::term {
-void init_term(gx::BootInfo::FbInfo const& fb);
+void init_term(gx::boot_info::fb_info const& fb);
 void write_str(char const* str, size_t size);
 void write_str(std::string_view str);
 inline void write_str(char const* str)

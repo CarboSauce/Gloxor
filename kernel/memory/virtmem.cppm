@@ -6,50 +6,50 @@ import arch.paging;
 import glox;
 
 export namespace gx {
-class alignas(arch::vmem::PAGE_SIZE) VSpace
+class alignas(arch::vmem::PAGE_SIZE) vspace
 {
     // arch defined handle
     arch::vmem::VmemCtxT ptable;
 
 public:
-    using CacheMode = arch::vmem::PageCaching;
-    using Privileges = arch::vmem::PagePrivileges;
-    bool map(vaddr from, paddr to, Privileges, CacheMode);
-    bool map_huge(vaddr from, paddr to, Privileges, CacheMode);
+    using cache_mode = arch::vmem::page_caching;
+    using privileges = arch::vmem::page_privileges;
+    bool map(vaddr from, paddr to, privileges, cache_mode);
+    bool map_huge(vaddr from, paddr to, privileges, cache_mode);
     bool unmap(vaddr whichVirtual);
     paddr translate(vaddr from);
     void make_current();
-    VSpace() = default;
-    static VSpace* create();
+    vspace() = default;
+    static vspace* create();
     void destroy();
-    VSpace(VSpace const&) = delete;
-    VSpace& operator=(VSpace const&) = delete;
+    vspace(vspace const&) = delete;
+    vspace& operator=(vspace const&) = delete;
 };
 
-class alignas(arch::vmem::PAGE_SIZE) VKSpace
+class alignas(arch::vmem::PAGE_SIZE) vkspace
 {
     arch::vmem::VmemCtxT ptable;
 
 public:
-    using CacheMode = arch::vmem::PageCaching;
-    using Privileges = arch::vmem::PagePrivileges;
+    using cache_mode = arch::vmem::page_caching;
+    using privileges = arch::vmem::page_privileges;
 
-    VKSpace() = default;
-    static glox::option<VKSpace> create();
+    vkspace() = default;
+    static glox::option<vkspace> create();
     void destroy();
-    VKSpace(VSpace const&) = delete;
-    VKSpace& operator=(VSpace const&) = delete;
+    vkspace(vspace const&) = delete;
+    vkspace& operator=(vspace const&) = delete;
 
-    bool map(vaddr from, paddr to, Privileges, CacheMode);
-    bool map_huge(vaddr from, paddr to, Privileges, CacheMode);
+    bool map(vaddr from, paddr to, privileges, cache_mode);
+    bool map_huge(vaddr from, paddr to, privileges, cache_mode);
     bool unmap(vaddr whichVirtual);
     paddr translate(vaddr from);
     void make_current();
-    void* valloc(paddr to, usize size, Privileges priv, CacheMode cache);
+    void* valloc(paddr to, usize size, privileges priv, cache_mode cache);
     void vdealloc(vaddr from);
     void* alloc(usize size, usize alignment);
     void dealloc(void* ptr, usize size);
 };
 
-extern VKSpace kAddrSpace;
+extern vkspace k_addr_space;
 } // namespace gx

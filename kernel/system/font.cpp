@@ -7,7 +7,8 @@
  *
  */
 
-const extern uint8_t fontBitmap[] = { 0x00,
+namespace gx {
+const extern uint8_t FONT_BITMAP[] = { 0x00,
     0x00,
     0x00,
     0x00,
@@ -4103,4 +4104,5 @@ const extern uint8_t fontBitmap[] = { 0x00,
     0x00,
     0x00,
     0x00 };
-extern auto const fontSize = sizeof(fontBitmap);
+extern auto const FONT_SIZE = sizeof(FONT_BITMAP);
+} // namespace gx

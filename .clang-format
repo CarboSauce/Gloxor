@@ -35,6 +35,7 @@ BreakBeforeTernaryOperators: true
 AllowAllParametersOfDeclarationOnNextLine: false
 BreakTemplateDeclarations: Yes
 FixNamespaceComments: true
+PenaltyBreakComment: 0
 IndentExportBlock: false
 IndentExternBlock: NoIndent
 PenaltyReturnTypeOnItsOwnLine: 1000

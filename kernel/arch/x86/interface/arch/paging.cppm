@@ -12,25 +12,25 @@ constexpr auto vmem_mask(auto a, auto b)
 {
     return (u64)a | (u64)b;
 }
-enum class PagePrivileges : u64
+enum class page_privileges : u64
 {
-    readOnly = x86::vmem::noexec, // read
-    writeOnly = x86::vmem::noexec
-        | x86::vmem::writable, // write, on x86 implies readable
-    execOnly = 0, // exec, on x86 exec implies readable
-    readWrite = writeOnly, // read+write
-    readExec = execOnly, // read+exec
-    all = x86::vmem::writable, // read+write+exec
+    READ_ONLY = x86::vmem::NOEXEC, // read
+    WRITE_ONLY = x86::vmem::NOEXEC | x86::vmem::WRITABLE, // write, on x86
+                                                          // implies readable
+    EXEC_ONLY = 0, // exec, on x86 exec implies readable
+    READ_WRITE = WRITE_ONLY, // read+write
+    READ_EXEC = EXEC_ONLY, // read+exec
+    ALL = x86::vmem::WRITABLE, // read+write+exec
 };
-enum class PageCaching
+enum class page_caching
 {
-    writeBack = 0,
-    writeThrough = 1,
-    cacheDisable = 2,
-    writeCombine = 3
+    WRITE_BACK = 0,
+    WRITE_THROUGH = 1,
+    CACHE_DISABLE = 2,
+    WRITE_COMBINE = 3
 };
 constexpr u64 PAGE_SIZE = 0x1000;
-constexpr vpage_flags DEF_FLAGS = x86::vmem::writable | x86::vmem::present;
+constexpr vpage_flags DEF_FLAGS = x86::vmem::WRITABLE | x86::vmem::PRESENT;
 /**
  * @brief class for managing virtual memory context
  *
@@ -86,7 +86,7 @@ vaddr translate(VmemCtxT, vaddr from);
 inline void set_context(VmemCtxT context)
 {
     asm volatile("mov %0, %%cr3" ::"r"(
-        mask_entry(get_real_address((u64)context), x86::vmem::writeThrough)
+        mask_entry(get_real_address((u64)context), x86::vmem::WRITE_THROUGH)
     ));
 }
 void destroy_context(VmemCtxT context);
@@ -106,23 +106,23 @@ inline void flush_all()
     asm volatile("movq %%cr3, %%rax;mov %%rax,%%cr3" ::: "rax", "memory");
 }
 
-enum class PageSize : usize
+enum class page_size : usize
 {
-    size4K = 0x1000,
-    size2M = 0x200000,
-    size1G = 0x40000000,
+    SIZE_4K = 0x1000,
+    SIZE_2M = 0x200000,
+    SIZE_1G = 0x40000000,
 };
 
-struct UnmapResult
+struct unmap_result
 {
     paddr phys;
     usize size;
 };
 
-class PageCursor
+class page_cursor
 {
 public:
-    PageCursor(VmemCtxT ctx, vaddr start, usize len);
+    page_cursor(VmemCtxT ctx, vaddr start, usize len);
 
     vaddr virt() const
     {
@@ -142,7 +142,7 @@ public:
     bool seek_next_mapped();
 
     // Unmaps the leaf entry at cur_, invalidates TLB, and advances cur_
-    UnmapResult unmap_current();
+    unmap_result unmap_current();
 
     // Unmaps everything in [start, start + len).
     usize unmap_range(
@@ -154,7 +154,7 @@ public:
     bool map_current(
         paddr phys,
         vpage_flags flags = DEF_FLAGS,
-        PageSize page_size = PageSize::size4K
+        page_size page_size = page_size::SIZE_4K
     );
 
     // Maps a contiguous physical range [phys_start, phys_start + len) to
@@ -181,10 +181,10 @@ private:
     vaddr end_;
     usize leaf_lvl_ = 0;
 
-    x86::vmem::PageTable<4>* pml4_ = nullptr;
-    x86::vmem::PageTable<3>* pdpt_ = nullptr;
-    x86::vmem::PageTable<2>* pd_ = nullptr;
-    x86::vmem::PageTable<1>* pt_ = nullptr;
+    x86::vmem::page_table<4>* pml4_ = nullptr;
+    x86::vmem::page_table<3>* pdpt_ = nullptr;
+    x86::vmem::page_table<2>* pd_ = nullptr;
+    x86::vmem::page_table<1>* pt_ = nullptr;
 };
 
 } // namespace arch::vmem

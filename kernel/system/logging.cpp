@@ -21,11 +21,11 @@ extern "C++" void exec_assert(char const* message, std::source_location loc)
 }
 } // namespace glox
 namespace gx {
-size_t BufferStream::flush()
+size_t buffer_stream::flush()
 {
     return flush_unlocked();
 }
-size_t BufferStream::flush_unlocked()
+size_t buffer_stream::flush_unlocked()
 {
     gx::term::write_str(buffer, i);
     print_e9(buffer, i);

@@ -7,17 +7,17 @@ import std.compat;
 export {
 inline void print_e9(char const* str)
 {
-    gx::IrqScopeLock _;
+    gx::irq_scope_lock _;
     while (char c = *str++) {
-        outb(0xE9, c);
+        x86::outb(0xE9, c);
     }
 }
 
 inline void print_e9(char const* str, size_t size)
 {
-    gx::IrqScopeLock _;
+    gx::irq_scope_lock _;
     for (size_t i = 0; i != size; ++i) {
-        outb(0xE9, str[i]);
+        x86::outb(0xE9, str[i]);
     }
 }
 }

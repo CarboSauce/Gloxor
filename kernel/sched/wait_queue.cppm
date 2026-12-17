@@ -13,15 +13,15 @@ import gloxor.system.logging;
 
 export namespace gx {
 
-class WaitQueue
+class wait_queue
 {
-    gx::IrqSpinLock lock;
-    glox::intrusive_list<Thread, &Thread::wait_node> waiters;
+    gx::irq_spin_lock lock;
+    glox::intrusive_list<thread, &thread::wait_node> waiters;
 
 public:
-    WaitQueue() = default;
-    WaitQueue(WaitQueue const&) = delete;
-    WaitQueue& operator=(WaitQueue const&) = delete;
+    wait_queue() = default;
+    wait_queue(wait_queue const&) = delete;
+    wait_queue& operator=(wait_queue const&) = delete;
 
     bool empty()
     {
@@ -32,7 +32,7 @@ public:
     // Wake the oldest waiter (FIFO)
     bool wake_one()
     {
-        Thread* target = nullptr;
+        thread* target = nullptr;
         {
             glox::unique_lock guard { lock };
             if (waiters.is_empty())
@@ -50,16 +50,16 @@ public:
     {
         // Splice all waiters out under lock so wake_up() runs outside
         // WaitQueue::lock
-        glox::intrusive_list<Thread, &Thread::wait_node> toWake;
+        glox::intrusive_list<thread, &thread::wait_node> to_wake;
         {
             glox::unique_lock guard { lock };
-            toWake = std::move(waiters);
+            to_wake = std::move(waiters);
         }
 
         usize woken = 0;
-        while (!toWake.is_empty()) {
-            Thread* t = &toWake.front();
-            toWake.erase(t);
+        while (not to_wake.is_empty()) {
+            thread* t = &to_wake.front();
+            to_wake.erase(t);
             if (gx::wake_up(t))
                 ++woken;
         }
@@ -70,10 +70,10 @@ public:
     template <typename Predicate>
     void wait_until(
         Predicate&& pred,
-        ThreadState sleep_state = ThreadState::Uninterruptible
+        thread_state sleep_state = thread_state::UNINTERRUPTIBLE
     )
     {
-        Thread* self = gx::current_thread();
+        thread* self = gx::current_thread();
 
         for (;;) {
             if (pred())
@@ -88,7 +88,7 @@ public:
                 waiters.push_back(self);
             }
 
-            gx::localSched->schedule();
+            gx::local_sched->schedule();
 
             {
                 glox::unique_lock guard { lock };
@@ -96,7 +96,7 @@ public:
                     waiters.erase(self);
                 }
             }
-            self->set_state(ThreadState::Running);
+            self->set_state(thread_state::RUNNING);
         }
     }
 };

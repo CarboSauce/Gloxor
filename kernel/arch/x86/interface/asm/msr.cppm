@@ -3,7 +3,7 @@ import gloxor.types;
 import std.compat;
 
 export namespace arch::msr {
-enum Msr : uint32_t
+enum msr : uint32_t
 {
     IA32_PAT = 0x00000277, // Page Attribute Table
     IA32_EFER = 0xC0000080, // EFER register, the non model specific one

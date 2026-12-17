@@ -4,29 +4,31 @@ import std;
 #include "test.hpp"
 extern "C"
 {
-extern gx::Ktest _moduleTesting[];
-extern gx::Ktest _moduleTestingEnd[];
+extern gx::ktest _moduleTesting[];
+extern gx::ktest _moduleTestingEnd[];
 }
 
 namespace gx {
 extern "C++"
 {
-void KtestContext::run()
+void ktest_context_t::run()
 {
-    auto testCount = _moduleTestingEnd - _moduleTesting;
-    gx::println("There are % tests", testCount);
-    int passCounter = 0;
+    auto test_count = _moduleTestingEnd - _moduleTesting;
+    gx::println("There are % tests", test_count);
+    int pass_counter = 0;
     for (auto it = _moduleTesting; it != _moduleTestingEnd; ++it) {
         using namespace std::string_view_literals;
         auto res = it->init();
         if (not res) {
             gx::println("Test % failed", it->name);
         }
-        passCounter += res ? 1 : 0;
+        pass_counter += res ? 1 : 0;
     }
 
     gx::println(
-        "Tests: % passed; % failed;\r\n", passCounter, testCount - passCounter
+        "Tests: % passed; % failed;\r\n",
+        pass_counter,
+        test_count - pass_counter
     );
     gx::println(
         "Asserts: % count; % passed; % failed;\r\n",
