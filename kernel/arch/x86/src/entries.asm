@@ -123,9 +123,9 @@ INTERRUPT_NOERR 31
 section .rodata
 align 8
 
-global intVector
+global int_vector
 
-intVector:
+int_vector:
 %assign i 0
 %rep 256
     dq _intHandler %+ i

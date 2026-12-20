@@ -1,7 +1,8 @@
 add_executable( kernel
     main.cpp
     abi.cpp
-    string.cpp gloxor/mutex.cpp
+    string.cpp
+    gloxor/mutex.cpp
     system/danger.cpp
     system/logging.cpp
     system/font.cpp

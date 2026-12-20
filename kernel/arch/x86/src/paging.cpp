@@ -76,7 +76,7 @@ bool map(VmemCtxT context, vaddr from, vaddr to, u64 mask)
     return true;
 }
 
-bool unmap(VmemCtxT context, void const* whichVirtual)
+bool unmap(VmemCtxT context, vaddr whichVirtual)
 {
     if (not context)
         return false;
@@ -94,7 +94,7 @@ bool unmap(VmemCtxT context, void const* whichVirtual)
 
     if (e3.entry & GRANUL) {
         e3.entry = 0;
-        arch::vmem::flush_single(whichVirtual);
+        arch::vmem::flush_single(reinterpret_cast<void*>(whichVirtual));
         return true;
     }
 
@@ -104,7 +104,7 @@ bool unmap(VmemCtxT context, void const* whichVirtual)
 
     if (e2.entry & GRANUL) {
         e2.entry = 0;
-        arch::vmem::flush_single(whichVirtual);
+        arch::vmem::flush_single(reinterpret_cast<void*>(whichVirtual));
         return true;
     }
 
@@ -113,7 +113,7 @@ bool unmap(VmemCtxT context, void const* whichVirtual)
         return false;
 
     e1.entry = 0;
-    arch::vmem::flush_single(whichVirtual);
+    arch::vmem::flush_single(reinterpret_cast<void*>(whichVirtual));
     return true;
 }
 

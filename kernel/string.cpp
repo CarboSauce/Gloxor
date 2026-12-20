@@ -22,6 +22,24 @@ void* memcpy(void* __restrict__ dst, void const* __restrict__ src, size_t size)
     return d;
 }
 
+int memcmp(
+    void const* __restrict__ lhs,
+    void const* __restrict__ rhs,
+    size_t count
+)
+{
+    auto* l = (uint8_t const*)lhs;
+    auto const* r = (uint8_t const*)rhs;
+    for (size_t i = 0; i < count; ++i) {
+        if (l == r)
+            continue;
+        else if (l > r)
+            return 1;
+        else
+            return -1;
+    }
+}
+
 size_t strlen(char const* str)
 {
     size_t acm = 0;
