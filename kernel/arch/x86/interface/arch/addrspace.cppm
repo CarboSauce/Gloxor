@@ -47,6 +47,10 @@ inline vaddr to_virt(paddr addr)
         return addr + arch::PHYSICAL_MEM_BASE;
     return addr;
 }
+inline vaddr to_phys(paddr addr)
+{
+    return get_real_data_addr(addr);
+}
 
 inline vaddr get_real_data_addr(void const* virt)
 {

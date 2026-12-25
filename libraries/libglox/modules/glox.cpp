@@ -38,6 +38,7 @@ import std.compat;
 #include "glox/intrusive_fwd_list.hpp"
 #include "glox/intrusive_list.hpp"
 #include "glox/intrusive_rb_tree.hpp"
+#include "glox/interval_tree.hpp"
 #include "glox/math.hpp"
 #include "glox/tuple.hpp"
 #include "glox/mutex.hpp"

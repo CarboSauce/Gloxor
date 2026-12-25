@@ -27,11 +27,11 @@ struct poly_allocator
         return dealloc_(p, s);
     }
 
-    void set_alloc(std::function_ref<void*(size_t, size_t)> allocator)
+    void set_alloc(glox::function_ref<void*(size_t, size_t)> allocator)
     {
         alloc_ = std::move(allocator);
     }
-    void set_dealloc(std::function_ref<void(void*, size_t)> deallocator)
+    void set_dealloc(glox::function_ref<void(void*, size_t)> deallocator)
     {
         dealloc_ = std::move(deallocator);
     }
@@ -58,11 +58,11 @@ struct poly_page_allocator
         return dealloc_(p, s);
     }
 
-    void set_alloc(std::function_ref<void*(size_t)> allocator)
+    void set_alloc(glox::function_ref<void*(size_t)> allocator)
     {
         alloc_ = std::move(allocator);
     }
-    void set_dealloc(std::function_ref<void(void*, size_t)> deallocator)
+    void set_dealloc(glox::function_ref<void(void*, size_t)> deallocator)
     {
         dealloc_ = std::move(deallocator);
     }

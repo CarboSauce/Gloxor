@@ -11,6 +11,7 @@ set(test_sources
     option.cpp
     list.cpp
     rbtree.cpp
+    interval_tree.cpp
     box.cpp
     shared_ptr.cpp
     intrusive_shared_ptr.cpp

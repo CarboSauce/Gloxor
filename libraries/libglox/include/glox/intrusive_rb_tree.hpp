@@ -116,10 +116,23 @@ namespace detail {
         return y;
     }
 
+    struct no_augment
+    {
+        static void rotate(node*, node*) { }
+        static void propagate(node*, node*) { }
+    };
+
     // rotate x down toward side dir, its opp child takes its place.
     // dir equal to link_left is a classic left rotation, link_right a right
     // rotation
-    inline void rotate(node* sentinel, node* x, link dir, link opp)
+    template <typename Augment = no_augment>
+    inline void rotate(
+        node* sentinel,
+        node* x,
+        link dir,
+        link opp,
+        Augment aug = { }
+    )
     {
         node* y = x->*opp;
         x->*opp = y->*dir;
@@ -134,10 +147,12 @@ namespace detail {
         }
         y->*dir = x;
         x->parent = y;
+        aug.rotate(x, y);
     }
 
     // z has already been linked into the tree as a leaf
-    inline void insert_fixup(node* sentinel, node* z)
+    template <typename Augment = no_augment>
+    inline void insert_fixup(node* sentinel, node* z, Augment aug = { })
     {
         z->node_color = color::red;
         while (z != sentinel->parent && z->parent->node_color == color::red) {
@@ -153,12 +168,12 @@ namespace detail {
             } else {
                 if (z == p->*opp) {
                     z = p;
-                    rotate(sentinel, z, dir, opp);
+                    rotate(sentinel, z, dir, opp, aug);
                     p = z->parent;
                 }
                 p->node_color = color::black;
                 g->node_color = color::red;
-                rotate(sentinel, g, opp, dir);
+                rotate(sentinel, g, opp, dir, aug);
             }
         }
         sentinel->parent->node_color = color::black;
@@ -180,7 +195,13 @@ namespace detail {
     }
 
     // x carries an "extra black", it may be null, so its parent is passed too
-    inline void erase_fixup(node* sentinel, node* x, node* parent)
+    template <typename Augment = no_augment>
+    inline void erase_fixup(
+        node* sentinel,
+        node* x,
+        node* parent,
+        Augment aug = { }
+    )
     {
         while (x != sentinel->parent && is_black(x)) {
             link dir = x == parent->left ? link_left : link_right;
@@ -189,7 +210,7 @@ namespace detail {
             if (is_red(w)) {
                 w->node_color = color::black;
                 parent->node_color = color::red;
-                rotate(sentinel, parent, dir, opp);
+                rotate(sentinel, parent, dir, opp, aug);
                 w = parent->*opp;
             }
             if (is_black(w->left) && is_black(w->right)) {
@@ -200,13 +221,13 @@ namespace detail {
                 if (is_black(w->*opp)) {
                     (w->*dir)->node_color = color::black;
                     w->node_color = color::red;
-                    rotate(sentinel, w, opp, dir);
+                    rotate(sentinel, w, opp, dir, aug);
                     w = parent->*opp;
                 }
                 w->node_color = parent->node_color;
                 parent->node_color = color::black;
                 (w->*opp)->node_color = color::black;
-                rotate(sentinel, parent, dir, opp);
+                rotate(sentinel, parent, dir, opp, aug);
                 x = sentinel->parent;
                 break;
             }
@@ -217,7 +238,8 @@ namespace detail {
     }
 
     // pure RB unlink, does not maintain sentinel->left / sentinel->right
-    inline void erase(node* sentinel, node* z)
+    template <typename Augment = no_augment>
+    inline void erase(node* sentinel, node* z, Augment aug = { })
     {
         node* y = z;
         color yColor = y->node_color;
@@ -250,8 +272,11 @@ namespace detail {
             y->node_color = z->node_color;
         }
 
+        // Recompute augmented data bottom-up before rotations in erase_fixup.
+        aug.propagate(sentinel, xParent);
+
         if (yColor == color::black) {
-            erase_fixup(sentinel, x, xParent);
+            erase_fixup(sentinel, x, xParent, aug);
         }
 
         z->parent = z->left = z->right = nullptr;
@@ -493,7 +518,8 @@ public:
         return &sentinel.parent;
     }
 
-    iterator insert_at(T& value, node* parent, node** link)
+    template <typename Augment = detail::no_augment>
+    iterator insert_at(T& value, node* parent, node** link, Augment aug = { })
     {
         node* n = &(value.*NodePtr);
         n->parent = parent;
@@ -507,24 +533,26 @@ public:
         } else if (link == &parent->right && parent == sentinel.right) {
             sentinel.right = n;
         }
-        detail::insert_fixup(&sentinel, n);
+        aug.propagate(&sentinel, n);
+        detail::insert_fixup(&sentinel, n, aug);
         ++tree_size;
         return iterator { n };
     }
 
     // modification
-    void erase(T& value)
+    template <typename Augment = detail::no_augment>
+    void erase(T& value, Augment aug = { })
     {
         GLOX_ASSERT(tree_size);
         node* n = &(value.*NodePtr);
         if (tree_size == 1) {
-            detail::erase(&sentinel, n);
+            detail::erase(&sentinel, n, aug);
             reset_sentinel();
         } else {
             // Compute the new extremes before the structure changes.
             node* newLeft = sentinel.left == n ? detail::next(n) : nullptr;
             node* newRight = sentinel.right == n ? detail::prev(n) : nullptr;
-            detail::erase(&sentinel, n);
+            detail::erase(&sentinel, n, aug);
             if (newLeft) {
                 sentinel.left = newLeft;
             }

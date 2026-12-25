@@ -31,13 +31,14 @@ int memcmp(
     auto* l = (uint8_t const*)lhs;
     auto const* r = (uint8_t const*)rhs;
     for (size_t i = 0; i < count; ++i) {
-        if (l == r)
+        if (l[i] == r[i])
             continue;
-        else if (l > r)
+        else if (l[i] > r[i])
             return 1;
         else
             return -1;
     }
+    return 0;
 }
 
 size_t strlen(char const* str)
